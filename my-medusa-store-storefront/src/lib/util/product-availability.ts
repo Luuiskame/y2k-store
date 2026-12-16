@@ -20,6 +20,16 @@ export type ProductAvailability = "in_stock" | "sold_out" | "unknown"
 
 export type SizeAvailability = { size: string; inStock: boolean }
 
+export type ProductStock = {
+  status: ProductAvailability
+  sizes: SizeAvailability[]
+  /**
+   * Units that can still be bought, every size together. Null when there is no
+   * such number: stock wasn't fetched, or a variant sells without a count.
+   */
+  units: number | null
+}
+
 /**
  * Same rule as the add-to-cart button (product-actions): a variant can be
  * bought when inventory isn't tracked, when backorders are allowed, or when
@@ -40,6 +50,14 @@ const hasStockData = (variant: StockVariant) =>
   variant.manage_inventory === false ||
   !!variant.allow_backorder ||
   variant.inventory_quantity !== undefined
+
+const unitsLeft = (variants: StockVariant[]): number | null =>
+  variants.some((v) => v.manage_inventory === false || v.allow_backorder)
+    ? null
+    : variants.reduce(
+        (sum, v) => sum + Math.max(0, v.inventory_quantity ?? 0),
+        0
+      )
 
 // Sizes are typed by hand in the admin ("s", "XXL"), so they're compared in
 // one canonical spelling and ordered by fit, not alphabetically.
@@ -83,17 +101,15 @@ const getSizeOptionId = (product: StockProduct): string | null => {
 }
 
 /**
- * Whether the product can be bought at all, plus which sizes are left. Sizes
- * come back empty when stock is `unknown`, so a card never shows a size row
- * it can't back up.
+ * Whether the product can be bought at all, which sizes are left and how many
+ * units. Sizes come back empty when stock is `unknown`, so a card never says
+ * anything it can't back up.
  */
-export const getProductStock = (
-  product: StockProduct
-): { status: ProductAvailability; sizes: SizeAvailability[] } => {
+export const getProductStock = (product: StockProduct): ProductStock => {
   const variants = product.variants ?? []
 
   if (!variants.length || !variants.every(hasStockData)) {
-    return { status: "unknown", sizes: [] }
+    return { status: "unknown", sizes: [], units: null }
   }
 
   const sizeOptionId = getSizeOptionId(product)
@@ -120,5 +136,40 @@ export const getProductStock = (
   return {
     status: variants.some(isVariantInStock) ? "in_stock" : "sold_out",
     sizes,
+    units: unitsLeft(variants),
   }
+}
+
+// A garment that comes in one size has no size to name. The last one is what
+// Medusa calls the only option of a product created without any.
+const ONE_SIZE = /^(TALLA)?[ÚU]NICA$|^UNITALLA$|^ONESIZE$|^DEFAULTOPTIONVALUE$/
+
+/**
+ * What is left, said the way a shopper asks it: which sizes. In a catalog of
+ * one or two units per size, "pocas unidades" would be true of nearly every
+ * garment and tell nobody anything; "Última pieza · talla M" tells one person
+ * to buy it and everyone else not to bother. Only ever what the stock says,
+ * and null when it isn't known.
+ */
+export const getStockLine = ({
+  status,
+  sizes,
+  units,
+}: ProductStock): string | null => {
+  if (status === "unknown") return null
+  if (status === "sold_out") return "Agotado"
+
+  const left = sizes
+    .filter(({ size, inStock }) => inStock && !ONE_SIZE.test(size))
+    .map(({ size }) => size)
+
+  if (units === 1) {
+    return left.length ? `Última pieza · talla ${left[0]}` : "Última pieza"
+  }
+
+  if (!left.length) return null
+
+  return left.length === 1
+    ? `Solo queda talla ${left[0]}`
+    : `Quedan ${left.join(" · ")}`
 }

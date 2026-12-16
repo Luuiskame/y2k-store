@@ -16,6 +16,7 @@ export const appearanceEs = {
     inventory: "Inventario",
     analytics: "Estadísticas",
     appearance: "Apariencia",
+    photos: "Fotos en la tienda",
     aria: "Secciones principales",
   },
 
@@ -144,6 +145,7 @@ export const appearanceEn: Words<typeof appearanceEs> = {
     inventory: "Inventory",
     analytics: "Statistics",
     appearance: "Appearance",
+    photos: "Photos in the store",
     aria: "Main sections",
   },
 

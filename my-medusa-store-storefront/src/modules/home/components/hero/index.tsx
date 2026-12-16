@@ -55,21 +55,22 @@ const Hero = () => {
           </p>
         </div>
 
-        {/* Collections lead — it tells a first-time visitor we carry several
-            lines, and lands them on the filter bar right below the fold. */}
+        {/* The whole store leads: it is where a size can be filtered, and on
+            many phones only the first button fits on the first screen. The
+            collections are one scroll away either way. */}
         <div className="flex flex-col small:flex-row items-center gap-3 small:gap-4 w-full small:w-auto">
-          <a
-            href="#featured-collections"
-            className="btn-glow w-full small:w-auto text-center"
-          >
-            Ver colecciones ↓
-          </a>
           <LocalizedClientLink
             href="/store"
-            className="btn-ghost w-full small:w-auto inline-flex items-center justify-center min-h-[44px] font-heading uppercase tracking-[0.18em] text-xs"
+            className="btn-glow w-full small:w-auto text-center"
           >
             Ver todo
           </LocalizedClientLink>
+          <a
+            href="#featured-collections"
+            className="btn-ghost w-full small:w-auto inline-flex items-center justify-center min-h-[44px] font-heading uppercase tracking-[0.18em] text-xs"
+          >
+            Ver colecciones ↓
+          </a>
         </div>
 
         {/* Trust strip — three short signals, no claims we can't back */}

@@ -20,6 +20,10 @@ const CATALOG_FIELDS = [
   "title",
   "handle",
   "thumbnail",
+  // The card can show a second photo, the one the owner marked in the
+  // product's metadata. The list of images says whether it still exists.
+  "images.url",
+  "metadata",
   "created_at",
   "collection_id",
   "categories.id",

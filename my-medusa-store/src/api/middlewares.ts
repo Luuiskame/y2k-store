@@ -13,6 +13,7 @@ import { adminLangOf, englishBody } from "../lib/admin-lang"
 
 import { AnalyticsRangeSchema } from "./admin/analytics/validators"
 import { AppearanceSchema } from "./admin/appearance/validators"
+import { CardPhotosSchema } from "./admin/card-photos/validators"
 import {
   CompactOrdersQuerySchema,
   CompactProductsQuerySchema,
@@ -377,6 +378,11 @@ export default defineMiddlewares({
       method: ["POST"],
       bodyParser: { sizeLimit: "2kb" },
       middlewares: [validateAndTransformBody(AppearanceSchema) as any],
+    },
+    {
+      matcher: "/admin/card-photos",
+      method: ["POST"],
+      middlewares: [validateAndTransformBody(CardPhotosSchema) as any],
     },
     {
       matcher: "/admin/compact/orders",

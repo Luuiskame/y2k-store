@@ -1,10 +1,11 @@
-import Image from "next/image"
+import { getStoreCardStyle } from "@lib/data/card-photos"
+import { getCardPhotos } from "@lib/util/card-photos"
 import { getProductPrice } from "@lib/util/get-product-price"
 import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import PlaceholderImage from "@modules/common/icons/placeholder-image"
-import { getProductStock } from "@lib/util/product-availability"
-import { isBestSeller } from "@lib/util/product-tags"
+import { getProductStock, getStockLine } from "@lib/util/product-availability"
+import { isBestSeller, isUnisex } from "@lib/util/product-tags"
+import ProductPhotos from "./photos"
 import PreviewPrice from "./price"
 
 export default async function ProductPreview({
@@ -21,13 +22,13 @@ export default async function ProductPreview({
 }) {
   const { cheapestPrice } = getProductPrice({ product })
 
-  const image = product.thumbnail ?? product.images?.[0]?.url
-
   // Stock is only judged when the caller fetched it; otherwise status is
-  // "unknown" and the card renders exactly as before, with no size row.
-  const { status, sizes } = getProductStock(product)
-  const soldOut = status === "sold_out"
-  const availableSizes = sizes.filter((s) => s.inStock).map((s) => s.size)
+  // "unknown" and the card says nothing about it.
+  const stock = getProductStock(product)
+  const soldOut = stock.status === "sold_out"
+  const stockLine = getStockLine(stock)
+
+  const photos = getCardPhotos(product, stock, await getStoreCardStyle())
 
   // "Más vendido" is social proof, which is what actually earns a tap on a
   // grid. It sits top-left so it never collides with the "Destacado" badge,
@@ -49,28 +50,12 @@ export default async function ProductPreview({
       >
         {/* Image area */}
         <div className="relative w-full overflow-hidden aspect-[3/4]">
-          {image ? (
-            <Image
-              src={image}
-              alt={product.title}
-              fill
-              priority={priority}
-              className={`object-cover object-center transition-transform duration-500 group-hover:scale-105 ${
-                soldOut ? "opacity-60" : ""
-              }`}
-              draggable={false}
-              quality={75}
-              // Two columns on a phone, three on a small laptop, four above.
-              sizes="(max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 340px"
-            />
-          ) : (
-            <div
-              className="absolute inset-0 flex items-center justify-center"
-              style={{ background: "var(--brand-abyss-purple)" }}
-            >
-              <PlaceholderImage size={32} />
-            </div>
-          )}
+          <ProductPhotos
+            title={product.title}
+            photos={photos}
+            soldOut={soldOut}
+            priority={priority}
+          />
 
           {soldOut && (
             <span
@@ -117,6 +102,15 @@ export default async function ProductPreview({
             {product.title}
           </h3>
 
+          {isUnisex(product) && (
+            <p
+              className="font-body text-[11px] leading-none text-brand-silver-ash"
+              data-testid="product-unisex"
+            >
+              Unisex
+            </p>
+          )}
+
           {/* Pinned to the bottom so prices line up across a grid row. */}
           <div className="mt-auto flex flex-col items-center gap-1.5 pt-1">
             <div
@@ -136,32 +130,15 @@ export default async function ProductPreview({
             {/* Sizes left, on the card: in a small-batch catalog the usual
                 reason not to buy is that your size is gone, and this answers
                 it before the tap instead of after. */}
-            {sizes.length > 0 && (
-              <>
-                <p className="sr-only">
-                  {soldOut
-                    ? "Sin tallas disponibles"
-                    : `Tallas disponibles: ${availableSizes.join(", ")}`}
-                </p>
-                <ul
-                  aria-hidden
-                  className="flex flex-wrap justify-center gap-x-2 gap-y-0.5 font-body text-[10px] uppercase tracking-[0.06em]"
-                  data-testid="product-sizes"
-                >
-                  {sizes.map(({ size, inStock }) => (
-                    <li
-                      key={size}
-                      className={
-                        inStock
-                          ? "text-brand-ghost-white"
-                          : "text-brand-silver-ash line-through opacity-50"
-                      }
-                    >
-                      {size}
-                    </li>
-                  ))}
-                </ul>
-              </>
+            {stockLine && (
+              <p
+                className={`font-body text-[11.5px] font-medium leading-snug ${
+                  soldOut ? "text-brand-silver-ash" : "text-brand-divine-lilac"
+                }`}
+                data-testid="product-stock"
+              >
+                {stockLine}
+              </p>
             )}
           </div>
         </div>

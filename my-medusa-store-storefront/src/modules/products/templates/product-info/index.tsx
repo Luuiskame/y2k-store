@@ -1,5 +1,6 @@
 import { HttpTypes } from "@medusajs/types"
 import { getFitProfile } from "@lib/util/fit-profile"
+import { isUnisex } from "@lib/util/product-tags"
 import Check from "@modules/common/icons/check"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import FitRecommendation from "@modules/products/components/fit-recommendation"
@@ -53,6 +54,15 @@ const ProductInfo = ({ product }: ProductInfoProps) => {
       >
         {product.title}
       </h1>
+
+      {isUnisex(product) && (
+        <p
+          className="-mt-2 font-heading uppercase tracking-[0.18em] text-[11px] text-brand-silver-ash"
+          data-testid="product-unisex"
+        >
+          Unisex
+        </p>
+      )}
 
       {hasEnoughReviews ? (
         <div className="flex items-center gap-3 text-xs">

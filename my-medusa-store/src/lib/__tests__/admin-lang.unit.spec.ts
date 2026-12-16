@@ -112,7 +112,12 @@ describe("englishBody", () => {
  */
 describe("every message an admin route can answer with", () => {
   const ROOT = path.join(__dirname, "..", "..")
-  const SOURCES = ["api/admin", "workflows/manual-orders", "lib/analytics/time.ts"]
+  const SOURCES = [
+    "api/admin",
+    "workflows/manual-orders",
+    "lib/analytics/time.ts",
+    "lib/card-photos.ts",
+  ]
 
   /** Not messages: the name a shipping option falls back to. */
   const NOT_A_MESSAGE = new Set(["Envío"])

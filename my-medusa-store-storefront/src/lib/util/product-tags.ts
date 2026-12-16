@@ -45,6 +45,11 @@ export const isPremiumQuality = (
   product: TaggableProduct | null | undefined
 ): boolean => hasAnyTag(product, "PremiunQuality", "PremiumQuality")
 
+/** Worn by men and women alike. Only the owner can say so, garment by garment. */
+export const isUnisex = (
+  product: TaggableProduct | null | undefined
+): boolean => hasAnyTag(product, "Unisex")
+
 /** Social proof for the product card badge. */
 export const isBestSeller = (
   product: TaggableProduct | null | undefined
