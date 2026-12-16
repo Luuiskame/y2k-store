@@ -1,8 +1,11 @@
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
+import { getStoreCardStyle } from "@lib/data/card-photos"
 import { listProducts } from "@lib/data/products"
 import { getRegion, listRegions } from "@lib/data/regions"
+import { getCardPhotos, orderGallery } from "@lib/util/card-photos"
 import { serializeJsonLd } from "@lib/util/json-ld"
+import { getProductStock } from "@lib/util/product-availability"
 import ProductTemplate from "@modules/products/templates"
 import { HttpTypes } from "@medusajs/types"
 
@@ -147,16 +150,22 @@ export default async function ProductPage(props: Props) {
     notFound()
   }
 
-  const pricedProduct = await listProducts({
-    countryCode: params.countryCode,
-    queryParams: { handle: params.handle },
-  }).then(({ response }) => response.products[0])
+  const [pricedProduct, cardStyle] = await Promise.all([
+    listProducts({
+      countryCode: params.countryCode,
+      queryParams: { handle: params.handle },
+    }).then(({ response }) => response.products[0]),
+    getStoreCardStyle(),
+  ])
 
   if (!pricedProduct) {
     notFound()
   }
 
-  const images = getImagesForVariant(pricedProduct, selectedVariantId)
+  const images = orderGallery(
+    getImagesForVariant(pricedProduct, selectedVariantId),
+    getCardPhotos(pricedProduct, getProductStock(pricedProduct), cardStyle)
+  )
 
   const cheapestVariant = pricedProduct.variants
     ?.map((v: any) => v.calculated_price)

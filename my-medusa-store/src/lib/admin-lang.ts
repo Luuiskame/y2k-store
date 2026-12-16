@@ -71,6 +71,9 @@ const ENGLISH: Record<string, string> = {
   "Las fechas deben tener el formato AAAA-MM-DD.": "Dates must be in the format YYYY-MM-DD.",
   "La fecha inicial es posterior a la final.": "The start date is after the end date.",
 
+  // Fotos en la tienda.
+  "No se encontró la tienda.": "The store was not found.",
+
   // Transferencia BAC.
   "Pedido no encontrado.": "Order not found.",
   "Este pedido no usa transferencia BAC.": "This order does not use BAC transfer.",

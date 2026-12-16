@@ -8,6 +8,11 @@ import InlineAlert from "@modules/cart/components/inline-alert"
 import FitNote from "@modules/products/components/fit-note"
 import OptionSelect from "@modules/products/components/product-actions/option-select"
 import { translateCartError } from "@modules/cart/util/translate-cart-error"
+import {
+  getProductStock,
+  getStockLine,
+  isVariantInStock,
+} from "@lib/util/product-availability"
 import { isEqual } from "lodash"
 import { useParams, usePathname, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
@@ -162,6 +167,32 @@ export default function ProductActions({
     return remaining > 0 && remaining <= 5
   }, [remaining])
 
+  const stock = useMemo(() => getProductStock(product), [product])
+  const soldOut = stock.status === "sold_out"
+
+  // The values of an option that no variant in stock has, given what is
+  // already picked in the other ones.
+  const getSoldOutValues = (option: HttpTypes.StoreProductOption): string[] =>
+    stock.status === "unknown"
+      ? []
+      : (option.values ?? [])
+          .map(({ value }) => value)
+          .filter(
+            (value) =>
+              !product.variants?.some((variant) => {
+                const own = optionsAsKeymap(variant.options) ?? {}
+
+                return (
+                  isVariantInStock(variant) &&
+                  own[option.id] === value &&
+                  Object.entries(options).every(
+                    ([id, picked]) =>
+                      id === option.id || !picked || own[id] === picked
+                  )
+                )
+              })
+          )
+
   const handleAddToCart = async () => {
     if (!selectedVariant?.id) return null
     // Guard against clicks that would exceed available stock.
@@ -205,15 +236,23 @@ export default function ProductActions({
     }
   }
 
-  const buttonLabel = !selectedVariant
-    ? "Selecciona una talla"
-    : !inStock || !isValidVariant
-    ? "Agotado"
-    : atMax
-    ? "Máximo disponible en carrito"
-    : isAdding
-    ? "Añadiendo..."
-    : "Añadir al carrito"
+  // Some sizes are offered as an option and have no variant behind them.
+  // Picking one of those is still having picked, and it is as gone as a size
+  // that ran out.
+  const hasPicked =
+    !!product.options?.length &&
+    product.options.every((option) => options[option.id])
+
+  const buttonLabel =
+    soldOut || (hasPicked && !inStock)
+      ? "Agotado"
+      : !selectedVariant
+      ? "Selecciona una talla"
+      : atMax
+      ? "Máximo disponible en carrito"
+      : isAdding
+      ? "Añadiendo..."
+      : "Añadir al carrito"
 
   const buttonDisabled =
     !inStock ||
@@ -222,6 +261,17 @@ export default function ProductActions({
     isAdding ||
     !isValidVariant ||
     atMax
+
+  const canBuySelected = !!selectedVariant && inStock && !atMax
+  const plentyLeft = canBuySelected && !lowStock
+
+  // The very last unit keeps its own words after its size is picked: "Queda 1"
+  // would say less than what was on screen a second before.
+  const scarcityLine = soldOut
+    ? null
+    : canBuySelected && stock.units !== 1
+    ? `Stock limitado · ${remaining === 1 ? "Queda" : "Quedan"} ${remaining}`
+    : getStockLine(stock)
 
   return (
     <>
@@ -237,6 +287,7 @@ export default function ProductActions({
                   current={options[option.id]}
                   updateOption={setOptionValue}
                   title={option.title ?? ""}
+                  soldOutValues={getSoldOutValues(option)}
                   data-testid="product-options"
                   disabled={!!disabled || isAdding}
                 />
@@ -250,23 +301,30 @@ export default function ProductActions({
           </div>
         )}
 
-        {/* Stock urgency line */}
-        {selectedVariant && inStock && lowStock && (
+        {/* What is left: which sizes, until one that can be bought is
+            picked; from there on, how many of that one. Says nothing when all
+            of them are gone, which the button already does. */}
+        {plentyLeft ? (
           <div
-            className="flex items-center gap-2 text-xs uppercase tracking-[0.2em]"
-            style={{ color: "var(--brand-divine-lilac)" }}
+            className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-brand-silver-ash"
+            data-testid="product-stock"
           >
-            <span aria-hidden>●</span>
-            Stock limitado · Quedan {remaining}
-          </div>
-        )}
-        {selectedVariant && inStock && !lowStock && !atMax && (
-          <div className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-brand-silver-ash">
             <span aria-hidden style={{ color: "var(--brand-sacred-violet)" }}>
               ●
             </span>
             En stock · Listo para envío
           </div>
+        ) : (
+          scarcityLine && (
+            <div
+              className="flex items-center gap-2 text-xs uppercase tracking-[0.2em]"
+              style={{ color: "var(--brand-divine-lilac)" }}
+              data-testid="product-stock"
+            >
+              <span aria-hidden>●</span>
+              {scarcityLine}
+            </div>
+          )
         )}
 
         <button

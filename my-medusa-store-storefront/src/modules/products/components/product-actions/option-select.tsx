@@ -7,6 +7,12 @@ type OptionSelectProps = {
   current: string | undefined
   updateOption: (title: string, value: string) => void
   title: string
+  /**
+   * Values nobody can buy right now. Crossed out from the start, so a shopper
+   * learns their size isn't there by looking, not by trying it. They can still
+   * be picked: the button below then says so in words.
+   */
+  soldOutValues: string[]
   disabled: boolean
   "data-testid"?: string
 }
@@ -16,6 +22,7 @@ const OptionSelect: React.FC<OptionSelectProps> = ({
   current,
   updateOption,
   title,
+  soldOutValues,
   "data-testid": dataTestId,
   disabled,
 }) => {
@@ -40,6 +47,7 @@ const OptionSelect: React.FC<OptionSelectProps> = ({
       >
         {filteredOptions.map((v) => {
           const isActive = v === current
+          const isSoldOut = soldOutValues.includes(v)
           return (
             <button
               type="button"
@@ -47,6 +55,8 @@ const OptionSelect: React.FC<OptionSelectProps> = ({
               key={v}
               className={clx(
                 "min-w-[3rem] h-11 px-4 rounded-rounded text-sm font-medium border transition-all duration-200 ease-in",
+                isSoldOut && "line-through",
+                isSoldOut && !isActive && "opacity-50",
                 isActive
                   ? "shadow-[0_0_20px_rgba(155,77,202,0.45)]"
                   : "hover:border-brand-sacred-violet hover:text-brand-divine-lilac"
@@ -69,6 +79,7 @@ const OptionSelect: React.FC<OptionSelectProps> = ({
               aria-pressed={isActive}
             >
               {v}
+              {isSoldOut && <span className="sr-only"> (no disponible)</span>}
             </button>
           )
         })}

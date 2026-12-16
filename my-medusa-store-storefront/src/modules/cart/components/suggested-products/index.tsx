@@ -22,7 +22,10 @@ const SuggestedProducts = async ({
     queryParams: {
       limit: 8,
       is_giftcard: false,
-      fields: "*variants.calculated_price",
+      // Stock and metadata on top of the defaults, so a card says here what
+      // it says in the store: which sizes are left, and on whom.
+      fields:
+        "*variants.calculated_price,+variants.inventory_quantity,+metadata",
     },
   })
 

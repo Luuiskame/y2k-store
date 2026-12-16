@@ -246,11 +246,13 @@ describe("our pages in Medusa's menus", () => {
       analytics: "Estadísticas",
       newOrder: "Nuevo pedido",
       appearance: "Apariencia",
+      photos: "Fotos en la tienda",
     })
     expect(menuBundle("en").menu).toEqual({
       analytics: "Statistics",
       newOrder: "New order",
       appearance: "Appearance",
+      photos: "Photos in the store",
     })
   })
 })

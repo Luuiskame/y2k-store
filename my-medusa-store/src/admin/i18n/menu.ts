@@ -3,7 +3,8 @@ import type { Lang } from "./lang"
 
 /**
  * The labels of our own pages in Medusa's menus ("Estadísticas" in the
- * sidebar, "Nuevo pedido" under Orders, "Apariencia" in Settings).
+ * sidebar, "Nuevo pedido" under Orders, "Apariencia" and "Fotos en la
+ * tienda" in Settings).
  *
  * Medusa draws those itself, from each route's `label`, so they cannot call
  * our dictionary. What a route can do is name a translation key and a
@@ -19,6 +20,7 @@ export const menuBundle = (lang: Lang) => {
       analytics: nav.analytics,
       newOrder: nav.newOrder,
       appearance: nav.appearance,
+      photos: nav.photos,
     },
   }
 }

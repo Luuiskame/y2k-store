@@ -2,6 +2,7 @@ import type { Lang } from "./lang"
 import { alertsEn, alertsEs } from "./dict/alerts"
 import { analyticsEn, analyticsEs } from "./dict/analytics"
 import { appearanceEn, appearanceEs } from "./dict/appearance"
+import { cardPhotosEn, cardPhotosEs } from "./dict/card-photos"
 import { catalogEn, catalogEs } from "./dict/catalog"
 import { larpEn, larpEs } from "./dict/larp"
 import { manualOrderEn, manualOrderEs } from "./dict/manual-order"
@@ -30,6 +31,7 @@ const es = {
   alerts: alertsEs,
   analytics: analyticsEs,
   appearance: appearanceEs,
+  cardPhotos: cardPhotosEs,
   catalog: catalogEs,
   larp: larpEs,
   manualOrder: manualOrderEs,
@@ -42,6 +44,7 @@ const en: Dict = {
   alerts: alertsEn,
   analytics: analyticsEn,
   appearance: appearanceEn,
+  cardPhotos: cardPhotosEn,
   catalog: catalogEn,
   larp: larpEn,
   manualOrder: manualOrderEn,
