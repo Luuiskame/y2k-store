@@ -11,6 +11,7 @@ import {
   parsePrefs,
   resolveTheme,
 } from "./prefs"
+import { mountPageScroll } from "./page-scroll"
 import { mountTabBar } from "./tabbar"
 
 /**
@@ -31,6 +32,7 @@ import { mountTabBar } from "./tabbar"
  * - the browser's `theme-color`, so the iPhone status bar and the Android
  *   title bar match the page;
  * - the bottom bar for phones;
+ * - each page opening at its top (page-scroll.ts);
  * - the language of our screens (i18n/lang.ts), and Medusa's own screens
  *   kept in step with it (i18n/dashboard.ts).
  *
@@ -228,6 +230,7 @@ const boot = () => {
   const mount = () => {
     try {
       mountTabBar()
+      mountPageScroll()
     } catch (error) {
       console.error("[y2k-theme] could not mount the bottom bar", error)
     }

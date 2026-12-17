@@ -115,8 +115,10 @@ describe("every message an admin route can answer with", () => {
   const SOURCES = [
     "api/admin",
     "workflows/manual-orders",
+    "workflows/products",
     "lib/analytics/time.ts",
     "lib/card-photos.ts",
+    "lib/product-editor.ts",
   ]
 
   /** Not messages: the name a shipping option falls back to. */

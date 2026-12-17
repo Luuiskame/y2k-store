@@ -1,6 +1,7 @@
 import { PaymentSessionStatus } from "@medusajs/framework/utils"
 
 import {
+  ChangeProductSchema,
   CompactProductsQuerySchema,
   CompactOrdersQuerySchema,
 } from "../../api/admin/compact/validators"
@@ -10,7 +11,7 @@ import {
   StoreCartsQuerySchema,
 } from "../../api/admin/manual-orders/validators"
 import ContraEntregaProviderService from "../../modules/contra-entrega/service"
-import { orderMatchesView, toCompactOrder, toCompactProduct } from "../compact"
+import { canSell, orderMatchesView, toCompactOrder, toCompactProduct } from "../compact"
 import {
   BAC_PROVIDER_ID,
   CONTRA_ENTREGA_PROVIDER_ID,
@@ -661,16 +662,50 @@ describe("compact products", () => {
     ])
   })
 
-  it("says where the stock is only when a phone can edit it", () => {
+  it("says how many there are only when a phone can edit it", () => {
     const compact = toCompactProduct(product, {})
     const by = Object.fromEntries(compact.variants.map((v) => [v.title, v]))
-    expect(by.L.stock).toEqual({ inventory_item_id: "iitem_l", location_id: "sloc_1", stocked: 5, reserved: 2 })
+    expect(by.L.stock).toEqual({ stocked: 5, reserved: 2 })
     // Two locations: not something a plus and a minus can express.
     expect(by.S.stock).toBeNull()
     // Stock not tracked at all.
     expect(by.M.stock).toBeNull()
     // Nothing known about availability reads as none left, never negative.
     expect(by.L.available).toBe(0)
+  })
+
+  it("takes another size only when it is sold by size alone", () => {
+    const options = (...titles: string[]) => titles.map((title) => ({ id: title, title }))
+    const takes = (patch: object) => toCompactProduct({ ...product, ...patch }, {}).takes_sizes
+    expect(takes({ options: options("Medidas") })).toBe(true)
+    expect(takes({ options: options("Medidas", "Color") })).toBe(false)
+    expect(takes({})).toBe(false)
+  })
+
+  it("is available when the store can sell any of its sizes", () => {
+    const counted = (id: string, patch = {}) => ({ id, manage_inventory: true, allow_backorder: false, ...patch })
+    const sells = (...variants: object[]) => canSell({ variants }, { v_s: { availability: 0 }, v_m: { availability: 2 } })
+    expect(sells(counted("v_s"), counted("v_m"))).toBe(true)
+    expect(sells(counted("v_s"), counted("v_unknown"))).toBe(false)
+    expect(sells(counted("v_s", { allow_backorder: true }))).toBe(true)
+    expect(sells(counted("v_s", { manage_inventory: false }))).toBe(true)
+    expect(sells()).toBe(false)
+  })
+})
+
+describe("a change of a product", () => {
+  const takes = (body: object) => ChangeProductSchema.safeParse(body).success
+
+  it("is units, sizes or a price, and nothing else", () => {
+    expect(takes({ stock: [{ variant_id: "v", units: 0, was: 3 }], price: 750 })).toBe(true)
+    expect(takes({ new_sizes: [{ size: "XL", units: 1 }] })).toBe(true)
+    expect(takes({ title: "Otro" })).toBe(false)
+    expect(takes({ price: 0 })).toBe(false)
+  })
+
+  it("puts right a size that ended under zero, and leaves none there", () => {
+    expect(takes({ stock: [{ variant_id: "v", units: 1, was: -1 }] })).toBe(true)
+    expect(takes({ stock: [{ variant_id: "v", units: -1, was: 0 }] })).toBe(false)
   })
 })
 

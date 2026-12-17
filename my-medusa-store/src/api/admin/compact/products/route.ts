@@ -1,23 +1,21 @@
-import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import {
-  ContainerRegistrationKeys,
-  QueryContext,
-  getVariantAvailability,
-} from "@medusajs/framework/utils"
+import type {
+  AuthenticatedMedusaRequest,
+  MedusaRequest,
+  MedusaResponse,
+} from "@medusajs/framework/http"
 
-import { toCompactProduct } from "../../../../lib/compact"
-import type { CompactProductsQuery } from "../validators"
+import { readHomeRegion } from "../../../../lib/home-region"
+import { createProductWithStockWorkflow } from "../../../../workflows/products/create-product-with-stock"
+import type { CompactProductsQuery, NewProductBody } from "../validators"
+import { listCompactProducts, listSellableProductIds } from "./queries"
 
 const DEFAULT_LIMIT = 12
-
-/** The country the store sells to; prices are the ones of its region. */
-const HOME_COUNTRY = "hn"
 
 /**
  * Products with what the storefront shows for each variant: the price a
  * customer in Honduras pays (price lists and sales included) and how many
  * can still be sold from the store's sales channel. Plus, for the stock
- * screen, where each variant's units are kept.
+ * screen, the units in the warehouse.
  *
  * The admin's own product list has neither: its prices are the raw price
  * rows and its stock is not per sales channel. Used by "Nuevo pedido" to
@@ -25,89 +23,49 @@ const HOME_COUNTRY = "hn"
  */
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const { q, status, limit, offset } = req.validatedQuery as CompactProductsQuery
-  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
+  const home = await readHomeRegion(req.scope)
 
-  const [{ data: regions }, { data: stores }] = await Promise.all([
-    query.graph({
-      entity: "region",
-      fields: ["id", "currency_code", "countries.iso_2"],
-    }),
-    query.graph({ entity: "store", fields: ["id", "default_sales_channel_id"] }),
-  ])
-
-  const region =
-    (regions as any[]).find((candidate) =>
-      (candidate.countries ?? []).some(
-        (country: any) => country?.iso_2 === HOME_COUNTRY
-      )
-    ) ?? (regions as any[])[0]
-
-  if (!region) {
+  if (!home) {
     return res.json({ products: [], count: 0, currency_code: null })
   }
 
   const search = (q ?? "").trim()
+  const take = limit ?? DEFAULT_LIMIT
+  const skip = offset ?? 0
+  const filters = search ? { q: search } : {}
 
-  const { data: products, metadata } = await query.graph({
-    entity: "product",
-    fields: [
-      "id",
-      "title",
-      "thumbnail",
-      "status",
-      "variants.id",
-      "variants.title",
-      "variants.sku",
-      "variants.variant_rank",
-      "variants.manage_inventory",
-      "variants.allow_backorder",
-      "variants.calculated_price.*",
-      "variants.inventory_items.inventory_item_id",
-      "variants.inventory_items.required_quantity",
-      "variants.inventory_items.inventory.id",
-      "variants.inventory_items.inventory.location_levels.location_id",
-      "variants.inventory_items.inventory.location_levels.stocked_quantity",
-      "variants.inventory_items.inventory.location_levels.reserved_quantity",
-    ],
-    filters: {
-      ...(status === "all" ? {} : { status: "published" }),
-      ...(search ? { q: search } : {}),
-    } as any,
-    pagination: {
-      take: limit ?? DEFAULT_LIMIT,
-      skip: offset ?? 0,
-      order: { created_at: "DESC" },
-    },
-    context: {
-      variants: {
-        calculated_price: QueryContext({
-          region_id: region.id,
-          currency_code: region.currency_code,
-        }),
-      },
-    },
-  })
+  if (status === "available") {
+    const ids = await listSellableProductIds(req.scope, filters)
+    const page = ids.slice(skip, skip + take)
+    const { products } = page.length
+      ? await listCompactProducts(req.scope, home, { id: page }, { take, skip: 0 })
+      : { products: [] }
 
-  const salesChannelId = (stores[0] as any)?.default_sales_channel_id
-  const variantIds = (products as any[]).flatMap((product) =>
-    (product.variants ?? []).map((variant: any) => variant.id)
+    return res.json({
+      currency_code: home.currency_code,
+      count: ids.length,
+      products,
+    })
+  }
+
+  const { products, count } = await listCompactProducts(
+    req.scope,
+    home,
+    status === "all" ? filters : { ...filters, status: "published" },
+    { take, skip }
   )
 
-  // Without a default sales channel there is nothing to count against; an
-  // order is still checked for stock when its cart is built.
-  const availability =
-    salesChannelId && variantIds.length
-      ? await getVariantAvailability(query, {
-          variant_ids: variantIds,
-          sales_channel_id: salesChannelId,
-        })
-      : {}
+  res.json({ currency_code: home.currency_code, count, products })
+}
 
-  res.json({
-    currency_code: region.currency_code,
-    count: metadata?.count ?? products.length,
-    products: (products as any[]).map((product) =>
-      toCompactProduct(product, availability)
-    ),
+/** A new product with its sizes and how many there are of each. */
+export async function POST(
+  req: AuthenticatedMedusaRequest<NewProductBody>,
+  res: MedusaResponse
+) {
+  const { result } = await createProductWithStockWorkflow(req.scope).run({
+    input: req.validatedBody,
   })
+
+  res.json({ product: result })
 }

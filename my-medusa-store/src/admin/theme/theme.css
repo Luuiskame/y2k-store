@@ -288,6 +288,22 @@ html[data-y2k-palette]:not([data-y2k-palette="clasico"]) ::selection {
   opacity: 0.75;
 }
 
+/* Chips with names as long as they come: several rows of them, and the ones
+   wider than the card on two lines. */
+.y2k-chips-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.y2k-chips-wrap > .y2k-chip {
+  max-width: 100%;
+  padding-block: 8px;
+  line-height: 1.3;
+  text-align: start;
+  white-space: normal;
+}
+
 /* WhatsApp's own green, darkened until white text passes 4.5:1 on it. */
 .y2k-whatsapp {
   display: inline-flex;
@@ -720,9 +736,16 @@ html[data-y2k-font="terminal"] .y2k-motto::after {
     display: none !important;
   }
 
-  /* Room for the bar under the last card of every page. */
-  html.y2k-tabbar-on main {
-    padding-bottom: calc(var(--y2k-tabbar-height) + 12px + env(safe-area-inset-bottom, 0px));
+  /*
+   * Room for the bar under the last card of every page. Not padding: what
+   * sticks to the bottom of a page sticks above its padding, and our action
+   * bars hung that much higher than the tab bar they rest on.
+   */
+  html.y2k-tabbar-on main::after {
+    content: "";
+    display: block;
+    flex: none;
+    height: calc(var(--y2k-tabbar-height) + 12px + env(safe-area-inset-bottom, 0px));
   }
 
   /* Our own sticky action bars rest on top of it, not behind it. */
@@ -819,6 +842,129 @@ html[data-y2k-font="terminal"] .y2k-motto::after {
   .grid.grid-cols-2:has(> .grid.grid-cols-3) {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 12px;
+  }
+
+  /*
+   * A card's header puts its title, its states and its "..." menu on one
+   * line, and the states don't shrink. On a phone the two of an order's
+   * unfulfilled items ("Requires shipping", "Awaiting fulfillment") pushed
+   * the menu out of the card and off the screen, out of reach. Here the title
+   * and the menu keep the first line and the states go under it.
+   */
+  .flex.items-center.justify-between.px-6.py-4:has(> .flex.items-center > button[aria-haspopup="menu"]) {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 8px 12px;
+  }
+
+  .flex.items-center.justify-between.px-6.py-4:has(> .flex.items-center > button[aria-haspopup="menu"]) > :first-child {
+    flex: 1 1 calc(100% - 44px);
+    min-width: 0;
+  }
+
+  .flex.items-center.justify-between.px-6.py-4 > .flex.items-center:not(:first-child):has(> button[aria-haspopup="menu"]) {
+    display: contents;
+  }
+
+  .flex.items-center.justify-between.px-6.py-4 > .flex.items-center:not(:first-child) > button[aria-haspopup="menu"] {
+    order: 1;
+  }
+
+  .flex.items-center.justify-between.px-6.py-4 > .flex.items-center:not(:first-child):has(> button[aria-haspopup="menu"]) > :not(button) {
+    order: 2;
+  }
+
+  /*
+   * Medusa's full-screen dialogs keep 64px of air on every side, a third of
+   * a phone, and hint at a key phones don't have. Without both, what they ask
+   * for fits: the item being fulfilled, the steps of a new product.
+   */
+  [role="dialog"] .p-16 {
+    padding: 20px 16px;
+  }
+
+  [role="dialog"] .py-16 {
+    padding-block: 20px;
+  }
+
+  [role="dialog"] .px-8 {
+    padding-inline: 16px;
+  }
+
+  [role="dialog"] kbd,
+  /* The bars between an item's "Available", "In stock" and quantity. */
+  [role="dialog"] .w-\[2px\].bg-gray-200 {
+    display: none;
+  }
+
+  /* A product's photos: the box to upload more was cut in half, and the mark
+     to choose one (to delete it, or make it the cover) waited for a mouse. */
+  [role="dialog"] .flex-col-reverse > .bg-ui-bg-base.overflow-auto.border-b {
+    flex: none;
+  }
+
+  [role="dialog"] .shadow-elevation-card-rest > .absolute.right-2.top-2.opacity-0 {
+    opacity: 1;
+  }
+
+  /* What can be done with the chosen photos (or rows): above the buttons of
+     the dialog and above the tabs, which it used to cover. */
+  .fixed.bottom-8.left-1\/2.h-px.w-px {
+    bottom: calc(var(--y2k-tabbar-height) + 24px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* A question before deleting something: it touched both edges. */
+  div[role="alertdialog"] {
+    max-width: min(400px, calc(100vw - 32px));
+  }
+
+  /* Medusa's notices are never narrower than 360px: a whole phone. */
+  [data-sonner-toast] > .min-w-\[360px\] {
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* The steps at the top of a dialog: their names, without the icon. */
+  [role="dialog"] [role="tab"] {
+    justify-content: center;
+    padding-inline: 8px;
+  }
+
+  [role="dialog"] [role="tab"] > span:first-child:has(> svg) {
+    display: none;
+  }
+
+  /*
+   * A table that fills its card takes the height of the whole card, its
+   * header included: its last line came out of it and over the next one (the
+   * locations of an inventory item).
+   */
+  main .relative.flex.min-h-0.flex-1.flex-col.h-full {
+    height: auto;
+  }
+
+  /* The bar of a table's filters while there are none: it only repeats the
+     sort button of the line above. */
+  main .bg-ui-bg-subtle.flex-nowrap.border-t.px-6.py-2:has(> .flex-nowrap:empty) {
+    display: none;
+  }
+
+  /*
+   * Where you are, on one line: a product's name in the trail used to wrap
+   * down the top bar a word at a time.
+   */
+  .grid.w-full.grid-cols-2.border-b.p-3 {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .grid.w-full.grid-cols-2.border-b.p-3 :is(div:first-child, ol, li) {
+    min-width: 0;
+  }
+
+  .grid.w-full.grid-cols-2.border-b.p-3 li > :is(a, div) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /*
