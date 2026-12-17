@@ -50,7 +50,7 @@ const TABS: Tab[] = [
   {
     path: "/products",
     label: "products",
-    also: ["/collections", "/categories"],
+    also: ["/nuevo-producto", "/collections", "/categories"],
     icon: svg(
       `<path d="M3 11.5V4a1 1 0 0 1 1-1h7.5a1 1 0 0 1 .7.3l8.5 8.5a1 1 0 0 1 0 1.4l-7.5 7.5a1 1 0 0 1-1.4 0L3.3 12.2a1 1 0 0 1-.3-.7Z"/><circle cx="7.5" cy="7.5" r="1.2"/>`
     ),
@@ -79,7 +79,8 @@ const TABS: Tab[] = [
 /** Pages with no session yet: the bar has nowhere to go from them. */
 const PUBLIC_PATHS = ["/login", "/invite", "/reset-password"]
 
-const NAVIGATION_EVENT = "y2k:navigation"
+/** Said on the window whenever the address changes without a `popstate`. */
+export const NAVIGATION_EVENT = "y2k:navigation"
 
 let cachedBase: string | null = null
 
@@ -156,7 +157,13 @@ export const mountTabBar = () => {
     button.innerHTML = tab.primary
       ? `<span class="y2k-tab-plus">${tab.icon}</span>`
       : `${tab.icon}<span class="y2k-tab-label"></span>`
-    button.addEventListener("click", () => navigateAdmin(tab.path))
+    button.addEventListener("click", () => {
+      if (adminPath() === tab.path) {
+        // Already there: back to the top, where the search and the filters are.
+        document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" })
+      }
+      navigateAdmin(tab.path)
+    })
     nav.appendChild(button)
     return { tab, button }
   })

@@ -15,8 +15,10 @@ import { AnalyticsRangeSchema } from "./admin/analytics/validators"
 import { AppearanceSchema } from "./admin/appearance/validators"
 import { CardPhotosSchema } from "./admin/card-photos/validators"
 import {
+  ChangeProductSchema,
   CompactOrdersQuerySchema,
   CompactProductsQuerySchema,
+  NewProductSchema,
 } from "./admin/compact/validators"
 import {
   CompleteManualOrderSchema,
@@ -395,6 +397,16 @@ export default defineMiddlewares({
       middlewares: [
         validateAndTransformQuery(CompactProductsQuerySchema, {}) as any,
       ],
+    },
+    {
+      matcher: "/admin/compact/products",
+      method: ["POST"],
+      middlewares: [validateAndTransformBody(NewProductSchema) as any],
+    },
+    {
+      matcher: "/admin/compact/products/:id",
+      method: ["POST"],
+      middlewares: [validateAndTransformBody(ChangeProductSchema) as any],
     },
     {
       matcher: "/admin/manual-orders/carts",

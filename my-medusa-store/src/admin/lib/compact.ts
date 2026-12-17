@@ -59,12 +59,8 @@ export type CompactVariant = {
   price: number | null
   available: number | null
   allow_backorder: boolean
-  stock: {
-    inventory_item_id: string
-    location_id: string
-    stocked: number
-    reserved: number
-  } | null
+  /** Units in the warehouse; null when they cannot be changed from a phone. */
+  stock: { stocked: number; reserved: number } | null
 }
 
 export type CompactProduct = {
@@ -72,6 +68,7 @@ export type CompactProduct = {
   title: string
   thumbnail: string | null
   status: string
+  takes_sizes: boolean
   variants: CompactVariant[]
 }
 
@@ -131,7 +128,7 @@ export const useCompactProducts = ({
   enabled = true,
 }: {
   q: string
-  status?: "published" | "all"
+  status?: "published" | "available" | "all"
   pageSize?: number
   enabled?: boolean
 }) =>
@@ -151,6 +148,8 @@ export const useCompactProducts = ({
       const loaded = pages.reduce((count, page) => count + page.products.length, 0)
       return loaded < last.count && last.products.length > 0 ? loaded : undefined
     },
+    // How many there are changes with every order: never an old number.
+    refetchOnMount: "always",
     enabled,
   })
 

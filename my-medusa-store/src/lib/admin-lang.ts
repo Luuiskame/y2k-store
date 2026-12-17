@@ -65,6 +65,30 @@ const ENGLISH: Record<string, string> = {
   "No se encontró ese carrito de la tienda.": "That storefront cart was not found.",
   "El teléfono debe tener al menos 7 dígitos.": "The phone must have at least 7 digits.",
 
+  // Nuevo producto and the box that edits one (lib/product-editor.ts,
+  // workflows/products).
+  "El nombre necesita al menos una letra o un número.":
+    "The name needs at least one letter or number.",
+  "Ya hay un producto con ese nombre. Agregale algo que lo distinga, como el color.":
+    "There is already a product with that name. Add something that tells it apart, like its color.",
+  "Falta al menos una talla.": "At least one size is missing.",
+  "Hay una talla repetida.": "A size is repeated.",
+  "Ese producto ya no existe.": "That product no longer exists.",
+  "Una de las tallas ya no existe. Recargá la página.":
+    "One of the sizes no longer exists. Reload the page.",
+  "El producto no tiene precio. Ponele uno antes de agregar una talla.":
+    "The product has no price. Give it one before adding a size.",
+  "Este producto no se vende solo por talla. Agregale la variante desde la computadora.":
+    "This product is not sold by size alone. Add the variant from a computer.",
+  "La tienda no tiene una región donde vender. Revisalo en Ajustes, Regiones.":
+    "The store has no region to sell in. Check it in Settings, Regions.",
+  "La tienda no tiene un canal de venta principal. Revisalo en Ajustes, Tienda.":
+    "The store has no default sales channel. Check it in Settings, Store.",
+  "La tienda no tiene una bodega asignada a su canal de venta. Revisalo en Ajustes, Ubicaciones.":
+    "The store has no warehouse assigned to its sales channel. Check it in Settings, Locations.",
+  "La tienda no tiene un perfil de envío. Revisalo en Ajustes, Ubicaciones.":
+    "The store has no shipping profile. Check it in Settings, Locations.",
+
   // Estadísticas.
   "No se pudo leer quién está en la tienda.": "Could not read who is on the store.",
   "No se pudieron leer las visitas en este momento.": "Could not read the visits right now.",
@@ -95,6 +119,22 @@ const ENGLISH_PATTERNS: [RegExp, (match: RegExpExecArray) => string][] = [
       `The store does not sell to that country (${match[1]}). Check the regions in Settings.`,
   ],
   [/El rango máximo es de (\d+) días\./, (match) => `The maximum range is ${match[1]} days.`],
+  [/El producto ya tiene la talla (.+)\./, (match) => `The product already has size ${match[1]}.`],
+  [
+    /La talla (.+) no se puede editar desde acá: sus unidades están en varias bodegas\./,
+    (match) =>
+      `Size ${match[1]} cannot be edited from here: its units are in several warehouses.`,
+  ],
+  [
+    /La talla (.+) no puede bajar de (\d+): están apartadas para pedidos sin enviar\./,
+    (match) =>
+      `Size ${match[1]} cannot go below ${match[2]}: they are set aside for orders not shipped yet.`,
+  ],
+  [
+    /La talla (.+) cambió mientras la editabas: ahora hay (-?\d+)\. Revisala y guardá de nuevo\./,
+    (match) =>
+      `Size ${match[1]} changed while you were editing it: there are ${match[2]} now. Check it and save again.`,
+  ],
 ]
 
 // Longest first: a sentence that contains another is replaced whole.

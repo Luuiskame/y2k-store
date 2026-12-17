@@ -22,10 +22,10 @@ import {
   SearchField,
 } from "./parts"
 
-type Status = "all" | "published"
+type Status = "all" | "published" | "available"
 
 const STATUS_KEY = "y2k-products-status"
-const STATUSES: readonly Status[] = ["all", "published"]
+const STATUSES: readonly Status[] = ["all", "published", "available"]
 
 /** Products that are not on sale say why; the words are in the dictionary. */
 const STATUS_TONE: Record<string, "grey" | "orange" | "red"> = {
@@ -165,7 +165,7 @@ export const MobileProducts = () => {
       <div className="flex items-center justify-between gap-3 px-1 pt-1">
         <Heading>{words.title}</Heading>
         <Button variant="secondary" asChild>
-          <Link to="create">
+          <Link to="/nuevo-producto">
             <Plus />
             {words.create}
           </Link>
@@ -186,6 +186,9 @@ export const MobileProducts = () => {
         <Chip on={status === "published"} onClick={() => choose("published")}>
           {words.forSale}
         </Chip>
+        <Chip on={status === "available"} onClick={() => choose("available")}>
+          {words.available}
+        </Chip>
       </div>
 
       {query.isLoading ? (
@@ -204,6 +207,8 @@ export const MobileProducts = () => {
           <EmptyState title={t.orders.list.noResults}>
             {t.orders.list.nothingMatches(q)}
           </EmptyState>
+        ) : status === "available" ? (
+          <EmptyState title={words.noneAvailable}>{words.noneAvailableDetail}</EmptyState>
         ) : (
           <EmptyState title={words.emptyTitle}>{words.emptyDetail}</EmptyState>
         )

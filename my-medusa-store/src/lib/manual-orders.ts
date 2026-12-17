@@ -3,6 +3,7 @@ import {
   CONTRA_ENTREGA_PROVIDER_ID,
   buildContraEntregaMetadata,
 } from "./contra-entrega"
+import { compareSizes } from "./sizes"
 
 /**
  * Orders the owner registers from the admin ("Nuevo pedido") instead of
@@ -189,52 +190,12 @@ export const mergeItems = (items: ManualOrderItemInput[]): ManualOrderItemInput[
   return [...byVariant].map(([variant_id, quantity]) => ({ variant_id, quantity }))
 }
 
-const SIZE_ORDER = [
-  "XXS",
-  "2XS",
-  "XS",
-  "S",
-  "M",
-  "L",
-  "XL",
-  "XXL",
-  "2XL",
-  "XXXL",
-  "3XL",
-  "4XL",
-  "5XL",
-]
-
-/** Position of a clothing size in a variant title ("M", "L / Negro"), or -1. */
-const sizeRank = (title: string): number => {
-  const first = title.split(/[\s/·,-]+/)[0]?.toUpperCase() ?? ""
-  return SIZE_ORDER.indexOf(first)
-}
-
 type SortableVariant = { title?: string | null; variant_rank?: number | null }
 
-/**
- * Variants in the order a person reads sizes: the rank set in the admin
- * first, then S < M < L < XL, then by name (numbers as numbers, so talla 8
- * comes before talla 10).
- */
-export const compareVariants = (a: SortableVariant, b: SortableVariant): number => {
-  const byRank = (a.variant_rank ?? 0) - (b.variant_rank ?? 0)
-  if (byRank !== 0) {
-    return byRank
-  }
-  const aTitle = a.title ?? ""
-  const bTitle = b.title ?? ""
-  const aSize = sizeRank(aTitle)
-  const bSize = sizeRank(bTitle)
-  if (aSize !== bSize) {
-    // Titles that are not a size go after the ones that are.
-    if (aSize === -1) return 1
-    if (bSize === -1) return -1
-    return aSize - bSize
-  }
-  return aTitle.localeCompare(bTitle, "es", { numeric: true })
-}
+/** Variants by the rank set in the admin, then in the order sizes are read. */
+export const compareVariants = (a: SortableVariant, b: SortableVariant): number =>
+  (a.variant_rank ?? 0) - (b.variant_rank ?? 0) ||
+  compareSizes(a.title ?? "", b.title ?? "")
 
 const num = (value: unknown): number => {
   if (value && typeof value === "object" && "value" in (value as object)) {

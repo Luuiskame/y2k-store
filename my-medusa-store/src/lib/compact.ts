@@ -1,5 +1,6 @@
 import { isContraEntregaProvider } from "./contra-entrega"
 import { compareVariants, readManualOrderMetadata } from "./manual-orders"
+import { singleStock, sizeOptionOf } from "./product-editor"
 
 /**
  * Small versions of orders and products for the admin's phone screens
@@ -149,15 +150,10 @@ export type CompactVariant = {
   available: number | null
   allow_backorder: boolean
   /**
-   * Where its stock is kept, when that is one inventory item in one
-   * location: the only case a phone can edit with a plus and a minus.
+   * Units in the warehouse, and how many of them open orders have set aside,
+   * when a plus and a minus can change them (`singleStock`).
    */
-  stock: {
-    inventory_item_id: string
-    location_id: string
-    stocked: number
-    reserved: number
-  } | null
+  stock: { stocked: number; reserved: number } | null
 }
 
 export type CompactProduct = {
@@ -165,38 +161,39 @@ export type CompactProduct = {
   title: string
   thumbnail: string | null
   status: string
+  /** Whether it is sold by size alone, so a phone can add one to it. */
+  takes_sizes: boolean
   variants: CompactVariant[]
 }
 
-const singleStock = (variant: any): CompactVariant["stock"] => {
-  const links: any[] = variant.inventory_items ?? []
-  if (links.length !== 1 || num(links[0]?.required_quantity || 1) !== 1) {
-    return null
-  }
-  const levels: any[] = links[0]?.inventory?.location_levels ?? []
-  if (levels.length !== 1) {
-    return null
-  }
-  const itemId = links[0]?.inventory_item_id ?? links[0]?.inventory?.id
-  if (!itemId || !levels[0]?.location_id) {
-    return null
-  }
-  return {
-    inventory_item_id: itemId,
-    location_id: levels[0].location_id,
-    stocked: num(levels[0].stocked_quantity),
-    reserved: num(levels[0].reserved_quantity),
-  }
+type Availability = Record<string, { availability: number | null } | undefined>
+
+const stockOf = (variant: any): CompactVariant["stock"] => {
+  const stock = variant.manage_inventory ? singleStock(variant) : null
+  return stock && { stocked: stock.stocked, reserved: stock.reserved }
 }
+
+/**
+ * Whether the store can sell any size of a product right now: there are
+ * units left of it, it can be sold without any, or nobody counts them.
+ */
+export const canSell = (product: any, availability: Availability): boolean =>
+  (product.variants ?? []).some(
+    (variant: any) =>
+      !variant.manage_inventory ||
+      variant.allow_backorder ||
+      num(availability[variant.id]?.availability) > 0
+  )
 
 export const toCompactProduct = (
   product: any,
-  availability: Record<string, { availability: number | null } | undefined>
+  availability: Availability
 ): CompactProduct => ({
   id: product.id,
   title: product.title ?? "Producto",
   thumbnail: product.thumbnail ?? null,
   status: product.status ?? "draft",
+  takes_sizes: !!sizeOptionOf(product),
   variants: [...(product.variants ?? [])].sort(compareVariants).map((variant: any) => {
     const amount = Number(variant.calculated_price?.calculated_amount)
     return {
@@ -208,7 +205,7 @@ export const toCompactProduct = (
         ? Math.max(0, num(availability[variant.id]?.availability))
         : null,
       allow_backorder: !!variant.allow_backorder,
-      stock: variant.manage_inventory ? singleStock(variant) : null,
+      stock: stockOf(variant),
     }
   }),
 })
