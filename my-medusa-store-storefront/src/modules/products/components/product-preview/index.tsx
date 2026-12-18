@@ -92,10 +92,12 @@ export default async function ProductPreview({
           className="flex flex-1 flex-col items-center gap-1.5 px-3 py-3 text-center"
           style={{ borderTop: "1px solid var(--brand-amethyst)" }}
         >
-          {/* Three lines, not two: titles lead with the line name, so the
-              color — what tells one shirt from the next — comes last. */}
+          {/* Names lead with the kind of garment, so what tells one from the
+              next (the colour, then "premium") comes last. On a phone the
+              longest ones need a fourth line to show it; on a computer two
+              are enough. */}
           <h3
-            className="font-heading text-xs small:text-[13px] leading-snug line-clamp-3"
+            className="font-heading text-xs small:text-[13px] leading-snug line-clamp-4 small:line-clamp-3"
             style={{ color: "var(--brand-ghost-white)" }}
             data-testid="product-title"
           >

@@ -1,6 +1,8 @@
 import { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { notFound, permanentRedirect } from "next/navigation"
 
+import { RENAMED_COLLECTION_HANDLES } from "@lib/config/redirects"
+import { shareMetadata } from "@lib/config/seo"
 import { getCollectionByHandle, listCollections } from "@lib/data/collections"
 import { listRegions } from "@lib/data/regions"
 import { StoreCollection, StoreRegion } from "@medusajs/types"
@@ -51,34 +53,41 @@ export async function generateStaticParams() {
   return staticParams
 }
 
+/**
+ * No collection has this handle. One that was renamed sends the visitor to
+ * its new address, for good; anything else does not exist. See
+ * lib/config/redirects.
+ */
+function leaveMissingCollection(countryCode: string, handle: string): never {
+  const renamed = RENAMED_COLLECTION_HANDLES[handle]
+
+  if (renamed) {
+    permanentRedirect(`/${countryCode}/collections/${renamed}`)
+  }
+
+  notFound()
+}
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params
   const collection = await getCollectionByHandle(params.handle)
 
   if (!collection) {
-    notFound()
+    leaveMissingCollection(params.countryCode, params.handle)
   }
 
-  const metadata = {
-    title: `Colección ${collection.title} · Y2K Fit Honduras`,
-    description: `Descubre la colección ${collection.title} de Y2K Fit Honduras — camisetas de compresión góticas y ropa deportiva oscura inspirada en Breathe Divinity. Envíos a toda Honduras.`,
-    alternates: { canonical: `/${params.countryCode}/collections/${params.handle}` },
-    openGraph: {
-      title: `Colección ${collection.title} | Y2K Fit Honduras`,
-      description: `Drop de la colección ${collection.title} — compresión gótica hecha en Honduras.`,
-      type: "website",
-      url: `/${params.countryCode}/collections/${params.handle}`,
-      images: ["/opengraph-image.png"],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: `Colección ${collection.title} | Y2K Fit Honduras`,
-      description: `Drop de la colección ${collection.title} — compresión gótica hecha en Honduras.`,
-      images: ["/opengraph-image.png"],
-    },
-  } as Metadata
+  // The collection's name is the title: it is written to say what is inside
+  // ("Hoodies góticas"), and the layout adds the store's name after it.
+  const title = collection.title
+  const description = `${collection.title} en Y2K Fit Honduras: ropa gótica de gym en cantidades limitadas. Envío a toda Honduras y pago contra entrega en Tegucigalpa y San Pedro Sula.`
+  const path = `/${params.countryCode}/collections/${params.handle}`
 
-  return metadata
+  return {
+    title,
+    description,
+    alternates: { canonical: path },
+    ...shareMetadata({ title, description, path }),
+  }
 }
 
 export default async function CollectionPage(props: Props) {
@@ -91,7 +100,7 @@ export default async function CollectionPage(props: Props) {
   )
 
   if (!collection) {
-    notFound()
+    leaveMissingCollection(params.countryCode, params.handle)
   }
 
   return (

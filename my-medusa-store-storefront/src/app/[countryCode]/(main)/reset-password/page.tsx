@@ -1,5 +1,6 @@
 import { Metadata } from "next"
 
+import { SHARE_IMAGE } from "@lib/config/seo"
 import ResetPassword from "@modules/account/components/reset-password"
 
 export const metadata: Metadata = {
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
     title: "Restablecer contraseña · Y2K Fit Honduras",
     description: "Crea una nueva contraseña para tu cuenta de Y2K Fit Honduras.",
     type: "website",
-    images: ["/opengraph-image.png"],
+    images: [SHARE_IMAGE],
   },
 }
 

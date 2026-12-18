@@ -1,31 +1,24 @@
 import { serializeJsonLd } from "@lib/util/json-ld"
 import { Metadata } from "next"
 
+import { shareMetadata } from "@lib/config/seo"
+
 export async function generateMetadata(props: {
   params: Promise<{ countryCode: string }>
 }): Promise<Metadata> {
   const { countryCode } = await props.params
 
   return {
-    title: "Preguntas Frecuentes · Camisetas de Compresión Y2K Fit",
+    title: "Preguntas frecuentes · Ropa gótica de gym y camisetas de compresión",
     description:
-      "Preguntas frecuentes sobre las camisetas de compresión góticas de Y2K Fit Honduras: tallas, materiales, envíos, devoluciones y más.",
+      "Preguntas frecuentes sobre la ropa gótica de gym y las camisetas de compresión de Y2K Fit Honduras: tallas, materiales, envíos, devoluciones y más.",
     alternates: { canonical: `/${countryCode}/preguntas-frecuentes` },
-    openGraph: {
-      title: "Preguntas Frecuentes | Y2K Fit Honduras",
+    ...shareMetadata({
+      title: "Preguntas frecuentes",
       description:
-        "Todo lo que necesitas saber antes de comprar tu camiseta de compresión gótica.",
-      type: "website",
-      url: `/${countryCode}/preguntas-frecuentes`,
-      images: ["/opengraph-image.png"],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: "Preguntas Frecuentes | Y2K Fit Honduras",
-      description:
-        "Todo lo que necesitas saber antes de comprar tu camiseta de compresión gótica.",
-      images: ["/opengraph-image.png"],
-    },
+        "Todo lo que necesitas saber antes de comprar tu ropa gótica de gym.",
+      path: `/${countryCode}/preguntas-frecuentes`,
+    }),
   }
 }
 

@@ -90,8 +90,8 @@ const withinOneEdit = (a: string, b: string): boolean => {
 
 /**
  * Every query word has to appear. Words of four letters or more also match
- * with one typo, which covers the shopper's typos and the catalog's own
- * ("premiun", "kinght"): a search for "premium" or "knight" still lands.
+ * with one typo, which covers the shopper's typos and any left in a product's
+ * name: "premiun" finds "premium", and "kinght" finds "knight".
  */
 export const matchesQuery = (searchText: string, query: string): boolean => {
   const tokens = tokenize(query)
@@ -106,7 +106,7 @@ export const matchesQuery = (searchText: string, query: string): boolean => {
         words.some(
           (word) =>
             withinOneEdit(token, word) ||
-            // still typing: "fallen kni" should already find "kinght"
+            // still typing, with a slip: "premu" should already find "premium"
             (word.length > token.length &&
               withinOneEdit(token, word.slice(0, token.length)))
         ))
@@ -154,6 +154,39 @@ const COMPARATORS: Record<
     Number(b.bestSeller) - Number(a.bestSeller) || newestFirst(a, b),
   price_asc: (a, b) => byPrice(a, b, 1),
   price_desc: (a, b) => byPrice(a, b, -1),
+}
+
+/**
+ * The first `count` items of a list already sorted by merit, one per group
+ * while there are groups left: a short sample that still shows the range.
+ * Four best sellers are easily four shirts; this makes them a shirt, a
+ * hoodie, a jogger. Comes back in the order the list had.
+ */
+export const pickVaried = <T,>(
+  items: T[],
+  count: number,
+  groupOf: (item: T) => string | null | undefined
+): T[] => {
+  const chosen = new Set<T>()
+  const groups = new Set<string>()
+
+  for (const item of items) {
+    if (chosen.size >= count) break
+
+    const group = groupOf(item)
+    if (group && groups.has(group)) continue
+
+    chosen.add(item)
+    if (group) groups.add(group)
+  }
+
+  // Fewer groups than asked for: fill up with the best of what is left.
+  for (const item of items) {
+    if (chosen.size >= count) break
+    chosen.add(item)
+  }
+
+  return items.filter((item) => chosen.has(item))
 }
 
 /**

@@ -1,5 +1,6 @@
 import { Metadata } from "next"
 
+import { shareMetadata } from "@lib/config/seo"
 import { parseSort } from "@lib/util/catalog"
 import StoreTemplate from "@modules/store/templates"
 
@@ -10,26 +11,16 @@ export async function generateMetadata(props: {
 }): Promise<Metadata> {
   const { countryCode } = await props.params
 
+  const title = "Tienda de ropa gótica de gym y estilo Y2K"
+  const description =
+    "Toda la tienda Y2K Fit Honduras: camisas de compresión góticas, camisetas oversize, hoodies, joggers y buzos. Filtra por talla y por tipo. Envío a toda Honduras."
+  const path = `/${countryCode}/store`
+
   return {
-    title: "Tienda de Ropa Y2K y Gótica en Honduras",
-    description:
-      "Explora toda la tienda Y2K Fit Honduras: ropa gótica, camisetas de compresión y ropa deportiva oscura, drops limitados. Compra online con envío a todo Honduras.",
-    alternates: { canonical: `/${countryCode}/store` },
-    openGraph: {
-      title: "Tienda de Ropa Y2K y Gótica en Honduras | Y2K Fit",
-      description:
-        "Camisetas de compresión, ropa deportiva gótica y drops limitados. Envíos a toda Honduras.",
-      url: `/${countryCode}/store`,
-      type: "website",
-      images: ["/opengraph-image.png"],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: "Tienda de Ropa Y2K y Gótica en Honduras | Y2K Fit",
-      description:
-        "Camisetas de compresión, ropa deportiva gótica y drops limitados. Envíos a toda Honduras.",
-      images: ["/opengraph-image.png"],
-    },
+    title,
+    description,
+    alternates: { canonical: path },
+    ...shareMetadata({ title, description, path }),
   }
 }
 

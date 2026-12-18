@@ -6,7 +6,7 @@ type TaggableProduct = Pick<HttpTypes.StoreProduct, "tags">
  * Tags are typed by hand in Medusa Admin, so exact casing and spacing are not
  * something we can lean on ("Best sellers" vs "BestSellers"). Normalising to
  * bare lowercase alphanumerics keeps the lookup working if a tag is retyped,
- * and lets us accept the "PremiunQuality" spelling already in the admin
+ * and lets us accept the "PremiunQuality" spelling the admin had for months
  * alongside the corrected one.
  */
 const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "")

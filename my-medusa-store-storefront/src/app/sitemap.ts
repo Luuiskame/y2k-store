@@ -12,6 +12,7 @@ const STATIC_PATHS = [
   { path: "/envios", priority: 0.7, changeFrequency: "monthly" as const },
   { path: "/preguntas-frecuentes", priority: 0.6, changeFrequency: "monthly" as const },
   { path: "/guia-de-tallas", priority: 0.6, changeFrequency: "monthly" as const },
+  { path: "/colaboraciones", priority: 0.6, changeFrequency: "weekly" as const },
 ]
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

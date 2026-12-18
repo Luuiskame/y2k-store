@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import sharp from "sharp"
 
+import { SHARE_IMAGE_FALLBACK } from "@lib/config/seo"
+
 export const runtime = "nodejs"
 // The output depends on the `u` query param, so it can't be statically rendered.
 // It's an immutable asset, so we lean on Cache-Control + the CDN instead.
@@ -26,7 +28,7 @@ const ALLOWED_HOSTS = new Set(
  */
 export async function GET(req: NextRequest) {
   const fallback = () =>
-    NextResponse.redirect(new URL("/opengraph-image.png", req.nextUrl.origin))
+    NextResponse.redirect(new URL(SHARE_IMAGE_FALLBACK, req.nextUrl.origin))
 
   const src = req.nextUrl.searchParams.get("u")
   if (!src) return fallback()
@@ -46,7 +48,7 @@ export async function GET(req: NextRequest) {
     const upstream = await fetch(url.toString(), {
       next: { revalidate: 60 * 60 * 24 }, // source asset is immutable
       // It's a link preview. A stalled origin must never hold a Vercel function
-      // open — the catch below already falls back to the static OG image.
+      // open — the catch below already falls back to the picture kept in /public.
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     })
     if (!upstream.ok) return fallback()

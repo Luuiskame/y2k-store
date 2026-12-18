@@ -1,7 +1,8 @@
 import { serializeJsonLd } from "@lib/util/json-ld"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
-const FAQS: { q: string; a: string }[] = [
+// Exported: the start page opens with the first two of these.
+export const FAQS: { q: string; a: string }[] = [
   {
     q: "¿Puedo pagar contra entrega?",
     a: "Sí, en Tegucigalpa y SPS pagas cuando recibes el pedido en la puerta. Para el resto del país coordinamos por WhatsApp.",

@@ -59,7 +59,7 @@ export default async function RelatedProducts({
           Otras prendas que combinan con tu próximo fit
         </h2>
         <p className="text-sm text-brand-silver-ash leading-relaxed max-w-md">
-           Mismo corte compresivo, misma estetica Breathe divinity pero con diferentes estilos y colores para que armes el combo perfecto.
+           Mismo corte compresivo, misma estética gótica pero con diferentes estilos y colores para que armes el combo perfecto.
         </p>
       </div>
 

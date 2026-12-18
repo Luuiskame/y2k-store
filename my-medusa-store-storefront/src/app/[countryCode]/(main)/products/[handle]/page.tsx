@@ -1,9 +1,12 @@
 import { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { notFound, permanentRedirect } from "next/navigation"
+import { RENAMED_PRODUCT_HANDLES } from "@lib/config/redirects"
+import { SHARE_IMAGE, shareMetadata, SITE_NAME } from "@lib/config/seo"
 import { getStoreCardStyle } from "@lib/data/card-photos"
 import { listProducts } from "@lib/data/products"
 import { getRegion, listRegions } from "@lib/data/regions"
 import { getCardPhotos, orderGallery } from "@lib/util/card-photos"
+import { getBaseURL } from "@lib/util/env"
 import { serializeJsonLd } from "@lib/util/json-ld"
 import { getProductStock } from "@lib/util/product-availability"
 import ProductTemplate from "@modules/products/templates"
@@ -77,6 +80,22 @@ function getImagesForVariant(
   return images.filter((i) => imageIdsMap.has(i.id))
 }
 
+/**
+ * The catalog has no product with this handle. If it is one that was renamed,
+ * the visitor goes to its new address, for good; otherwise the page does not
+ * exist. Only reached when the lookup comes back empty, so an entry in the
+ * list does nothing while the old handle is still the product's.
+ */
+function leaveMissingProduct(countryCode: string, handle: string): never {
+  const renamed = RENAMED_PRODUCT_HANDLES[handle]
+
+  if (renamed) {
+    permanentRedirect(`/${countryCode}/products/${renamed}`)
+  }
+
+  notFound()
+}
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params
   const { handle } = params
@@ -92,23 +111,25 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   }).then(({ response }) => response.products[0])
 
   if (!product) {
-    notFound()
+    leaveMissingProduct(params.countryCode, handle)
   }
 
   // Per-product SEO overrides set from Medusa Admin (product metadata),
-  // falling back to the product description and then a generic template.
+  // falling back to the product's own name and description. The name is
+  // enough for the title: it already says what the garment is, and the
+  // layout adds the store's name after it.
   const metaTitle =
     (product.metadata?.meta_title as string | undefined)?.trim() ||
-    `${product.title} · Camiseta de Compresión Gótica`
+    product.title
 
   const metaDescription =
     (product.metadata?.meta_description as string | undefined)?.trim() ||
     product.description?.replace(/\s+/g, " ").trim().slice(0, 160) ||
-    `${product.title} — camiseta de compresión gótica de Y2K Fit Honduras. Ropa deportiva oscura inspirada en Breathe Divinity. Envíos a toda Honduras.`
+    `${product.title} en Y2K Fit Honduras: ropa gótica de gym con envío a toda Honduras y pago contra entrega en Tegucigalpa y San Pedro Sula.`
 
   // Medusa serves thumbnails as WebP, which WhatsApp/Facebook crawlers can't
   // render (they fall back to the site favicon). Route the thumbnail through
-  // /api/og, which re-encodes it to JPEG. Fall back to the branded share image.
+  // /api/og, which re-encodes it to JPEG. Fall back to the store's share picture.
   const shareImages = product.thumbnail
     ? [
         {
@@ -117,25 +138,20 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
           alt: product.title,
         },
       ]
-    : ["/opengraph-image.png"]
+    : [SHARE_IMAGE]
+
+  const path = `/${params.countryCode}/products/${handle}`
 
   return {
     title: metaTitle,
     description: metaDescription,
-    alternates: { canonical: `/${params.countryCode}/products/${handle}` },
-    openGraph: {
-      title: `${product.title} | Y2K Fit Honduras`,
+    alternates: { canonical: path },
+    ...shareMetadata({
+      title: product.title,
       description: metaDescription,
-      type: "website",
-      url: `/${params.countryCode}/products/${handle}`,
+      path,
       images: shareImages,
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: `${product.title} | Y2K Fit Honduras`,
-      description: metaDescription,
-      images: shareImages,
-    },
+    }),
   }
 }
 
@@ -159,12 +175,14 @@ export default async function ProductPage(props: Props) {
   ])
 
   if (!pricedProduct) {
-    notFound()
+    leaveMissingProduct(params.countryCode, params.handle)
   }
+
+  const stock = getProductStock(pricedProduct)
 
   const images = orderGallery(
     getImagesForVariant(pricedProduct, selectedVariantId),
-    getCardPhotos(pricedProduct, getProductStock(pricedProduct), cardStyle)
+    getCardPhotos(pricedProduct, stock, cardStyle)
   )
 
   const cheapestVariant = pricedProduct.variants
@@ -181,11 +199,13 @@ export default async function ProductPage(props: Props) {
     description:
       (pricedProduct.metadata?.meta_description as string | undefined) ||
       pricedProduct.description ||
-      `${pricedProduct.title} — camiseta de compresión gótica de Y2K Fit Honduras.`,
+      `${pricedProduct.title} — ropa gótica de gym de Y2K Fit Honduras.`,
     image: (pricedProduct.images || []).map((i: any) => i.url).filter(Boolean),
     sku: pricedProduct.variants?.[0]?.sku ?? undefined,
-    brand: { "@type": "Brand", name: "Y2K Fit Honduras" },
-    category: "Apparel > Compression Wear > Compression Shirts",
+    brand: { "@type": "Brand", name: SITE_NAME },
+    // The collection says what kind of garment it is ("Hoodies góticas"); a
+    // fixed text called every product, joggers included, a compression shirt.
+    category: pricedProduct.collection?.title ?? undefined,
     offers: cheapestVariant
       ? {
           "@type": "Offer",
@@ -193,8 +213,14 @@ export default async function ProductPage(props: Props) {
           priceCurrency:
             cheapestVariant.currency_code?.toUpperCase() ||
             region.currency_code?.toUpperCase(),
-          availability: "https://schema.org/InStock",
-          url: `/${params.countryCode}/products/${params.handle}`,
+          // A search result that promises stock on a sold-out garment costs
+          // the click and the trust: this follows the real stock.
+          availability:
+            stock.status === "sold_out"
+              ? "https://schema.org/OutOfStock"
+              : "https://schema.org/InStock",
+          itemCondition: "https://schema.org/NewCondition",
+          url: `${getBaseURL()}/${params.countryCode}/products/${params.handle}`,
         }
       : undefined,
   }

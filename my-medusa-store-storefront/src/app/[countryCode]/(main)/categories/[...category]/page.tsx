@@ -1,6 +1,7 @@
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
 
+import { shareMetadata } from "@lib/config/seo"
 import { getCategoryByHandle, listCategories } from "@lib/data/categories"
 import { listRegions } from "@lib/data/regions"
 import { StoreRegion } from "@medusajs/types"
@@ -48,31 +49,23 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   try {
     const productCategory = await getCategoryByHandle(params.category)
 
-    const title = `${productCategory.name} · Y2K Fit Honduras`
+    // A category is named short, for the filter chips ("Manga larga"). The
+    // title adds what the store sells; the layout adds the store's name.
+    const title = `${productCategory.name} · Ropa gótica de gym`
 
+    // `||`, not `??`: a category saved without a description has an empty
+    // text, not a missing one, and the page went out with no description.
     const description =
-      productCategory.description ??
-      `Explora ${productCategory.name.toLowerCase()} en Y2K Fit Honduras — camisetas de compresión góticas y ropa deportiva oscura hecha en Honduras. Envíos a todo el país.`
+      productCategory.description?.trim() ||
+      `${productCategory.name} en Y2K Fit Honduras: ropa gótica de gym con envío a toda Honduras y pago contra entrega en Tegucigalpa y San Pedro Sula.`
+
+    const path = `/${params.countryCode}/categories/${params.category.join("/")}`
 
     return {
       title,
       description,
-      alternates: {
-        canonical: `/${params.countryCode}/categories/${params.category.join("/")}`,
-      },
-      openGraph: {
-        title: `${productCategory.name} | Y2K Fit Honduras`,
-        description,
-        type: "website",
-        url: `/${params.countryCode}/categories/${params.category.join("/")}`,
-        images: ["/opengraph-image.png"],
-      },
-      twitter: {
-        card: "summary_large_image",
-        title: `${productCategory.name} | Y2K Fit Honduras`,
-        description,
-        images: ["/opengraph-image.png"],
-      },
+      alternates: { canonical: path },
+      ...shareMetadata({ title, description, path }),
     }
   } catch (error) {
     notFound()

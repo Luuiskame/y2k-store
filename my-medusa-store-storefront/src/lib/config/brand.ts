@@ -15,6 +15,18 @@ export const BRAND = {
   facebookHandle: "y2kfithn",
 } as const
 
+/**
+ * The text that closes the start page, under "Y2K Fit Honduras". It is the
+ * only stretch of prose on that page, so it is also what a search engine
+ * reads about the store. One string per paragraph. Leave the list empty and
+ * the block keeps its title and its link to "Sobre nosotros", nothing else.
+ */
+export const HOME_ABOUT: string[] = [
+  "Y2K Fit Honduras es una tienda de ropa gótica de gym con estilo Y2K: camisetas de compresión góticas, camisas oversize, hoodies, joggers y buzos.",
+  "Trabajamos por drops: cada colección se trae en cantidades limitadas, con diseños únicos y sin reposiciones.",
+  "Se compra en línea, con envío a toda Honduras, pago contra entrega en Tegucigalpa y San Pedro Sula o transferencia BAC.",
+]
+
 export const SOCIAL_FOLLOWER_THRESHOLD = 1000
 
 // Real numbers. When you cross the threshold above, the storefront starts

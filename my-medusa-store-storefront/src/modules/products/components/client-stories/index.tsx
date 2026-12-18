@@ -16,6 +16,15 @@ const SECTION_ID = "resenas-clientes"
 /** Faces here can be more generous than the trust bar's three. */
 const MAX_FACES = 8
 
+/**
+ * How many people have bought, and where their stories are kept. Shared with
+ * the start page's card so both say it in the same words.
+ */
+export const clientStoriesLead = (buyers: number): string =>
+  buyers > 0
+    ? `${buyers} clientes ya probaron Y2K Fit. Muchos nos etiquetan en sus historias con la prenda puesta — las guardamos todas en los destacados de nuestro Instagram.`
+    : "Nuestros clientes nos etiquetan en sus historias con la prenda puesta — las guardamos todas en los destacados de nuestro Instagram."
+
 const ClientStories = async () => {
   const [faces, buyers] = await Promise.all([
     listProofFaces(MAX_FACES),
@@ -51,9 +60,7 @@ const ClientStories = async () => {
             Reseñas de clientes
           </h2>
           <p className="text-sm text-brand-silver-ash leading-relaxed">
-            {buyers > 0
-              ? `${buyers} clientes ya probaron Y2K Fit. Muchos nos etiquetan en sus historias con la prenda puesta — las guardamos todas en los destacados de nuestro Instagram.`
-              : "Nuestros clientes nos etiquetan en sus historias con la prenda puesta — las guardamos todas en los destacados de nuestro Instagram."}
+            {clientStoriesLead(buyers)}
           </p>
           <p className="text-xs text-brand-silver-ash/80 leading-relaxed">
             No todos nuestros clientes nos etiquetan, y está perfecto: muchos
