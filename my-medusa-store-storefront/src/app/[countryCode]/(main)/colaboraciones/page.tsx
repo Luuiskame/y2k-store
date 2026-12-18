@@ -1,3 +1,4 @@
+import { shareMetadata } from "@lib/config/seo"
 import CollabsTemplate from "@modules/influencers/templates"
 import { Metadata } from "next"
 
@@ -19,19 +20,11 @@ export async function generateMetadata(props: {
     title,
     description,
     alternates: { canonical: `/${countryCode}/colaboraciones` },
-    openGraph: {
+    ...shareMetadata({
       title,
       description,
-      type: "website",
-      url: `/${countryCode}/colaboraciones`,
-      images: ["/opengraph-image.png"],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-      images: ["/opengraph-image.png"],
-    },
+      path: `/${countryCode}/colaboraciones`,
+    }),
   }
 }
 

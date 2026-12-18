@@ -1,4 +1,9 @@
 import "server-only"
+import { unstable_cache } from "next/cache"
+import {
+  currentCollectionHandle,
+  currentProductHandle,
+} from "@lib/config/redirects"
 
 import { INFLUENCERS_FALLBACK } from "@lib/config/influencers"
 
@@ -281,6 +286,85 @@ export const listInfluencers = async (): Promise<Influencer[]> => {
   }
 }
 
+/* ---------- uploaded media -------------------------------------------------
+ *
+ * The feed names its files by hand, and a file it names may not be uploaded
+ * yet. A tile for one of those ends up as the placeholder with the creator's
+ * initial: fine in a wall of several, and it reads as broken where the tiles
+ * are few. So the media host is asked which files are really there. */
+
+const MEDIA_CHECK_TIMEOUT_MS = 4000
+
+/** What the media host answers when a file is not there. */
+const MISSING_STATUSES = [403, 404, 410]
+
+/**
+ * False only when the host says the file is not there. Anything else (it is
+ * there, the host was slow, it could not be reached) counts as there, so a bad
+ * moment of the network never empties a section: the tile's own fallback still
+ * covers a file that fails in the browser.
+ */
+const isUploaded = async (url: string): Promise<boolean> => {
+  try {
+    const response = await fetch(url, {
+      method: "HEAD",
+      signal: AbortSignal.timeout(MEDIA_CHECK_TIMEOUT_MS),
+    })
+    return !MISSING_STATUSES.includes(response.status)
+  } catch {
+    return true
+  }
+}
+
+const withUploadedMedia = async (
+  influencers: Influencer[]
+): Promise<Influencer[]> => {
+  const urls = new Set<string>()
+
+  for (const influencer of influencers) {
+    for (const item of influencer.media) {
+      urls.add(item.url)
+      if (item.poster) {
+        urls.add(item.poster)
+      }
+    }
+  }
+
+  const uploaded = new Map(
+    await Promise.all(
+      Array.from(urls).map(
+        async (url) => [url, await isUploaded(url)] as const
+      )
+    )
+  )
+
+  return influencers.map((influencer) => ({
+    ...influencer,
+    media: influencer.media
+      .filter((item) => uploaded.get(item.url))
+      // A clip whose poster is missing paints its own first frame instead.
+      .map((item) =>
+        item.poster && !uploaded.get(item.poster)
+          ? { ...item, poster: undefined }
+          : item
+      ),
+  }))
+}
+
+/**
+ * The feed, with only the media that is really on the media host. A creator
+ * left with none stays in the list, with an empty `media`.
+ *
+ * Asked once for every visitor and kept as long as the feed itself, whether
+ * the answer was "there" or "not there", so a page view never costs a round
+ * of requests to the media host.
+ */
+export const listInfluencersWithUploadedMedia = unstable_cache(
+  async (): Promise<Influencer[]> => withUploadedMedia(await listInfluencers()),
+  ["influencers-uploaded-media"],
+  { revalidate: REVALIDATE_SECONDS }
+)
+
 /* ---------- targeting ------------------------------------------------------
  *
  * Three tiers, best first. Anything tied to *other* products or collections is
@@ -302,12 +386,27 @@ const tierFor = (
   collectionHandles: string[],
   target: ProductTargeting
 ): number | null => {
-  if (target.productHandle && productHandles.includes(target.productHandle)) {
+  // The feed is written by hand and names garments by handle. Both sides go
+  // through the renamed-handle list, so an entry written before a rename and
+  // a product read after it still meet (and the other way round).
+  const product = target.productHandle
+    ? currentProductHandle(target.productHandle)
+    : null
+  const collection = target.collectionHandle
+    ? currentCollectionHandle(target.collectionHandle)
+    : null
+
+  if (
+    product &&
+    productHandles.some((handle) => currentProductHandle(handle) === product)
+  ) {
     return TIER_PRODUCT
   }
   if (
-    target.collectionHandle &&
-    collectionHandles.includes(target.collectionHandle)
+    collection &&
+    collectionHandles.some(
+      (handle) => currentCollectionHandle(handle) === collection
+    )
   ) {
     return TIER_COLLECTION
   }

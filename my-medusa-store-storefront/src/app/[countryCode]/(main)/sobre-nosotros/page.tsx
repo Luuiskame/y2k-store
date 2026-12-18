@@ -1,4 +1,6 @@
 import { Metadata } from "next"
+
+import { shareMetadata } from "@lib/config/seo"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
 export async function generateMetadata(props: {
@@ -7,25 +9,16 @@ export async function generateMetadata(props: {
   const { countryCode } = await props.params
 
   return {
-    title: "Sobre Nosotros · La Primera Marca Gótica de Compresión en Honduras",
+    title: "Sobre nosotros · La primera tienda de ropa gótica de gym en Honduras",
     description:
-      "Y2K Fit Honduras es la primera marca hondureña de camisetas de compresión con estética gótica. Inspirados en Breathe Divinity y Midnight Studios, hechos para los que entrenan distinto.",
+      "Y2K Fit Honduras es la primera tienda de ropa gótica de gym del país: camisetas de compresión, hoodies, joggers y buzos en drops limitados, para los que entrenan distinto.",
     alternates: { canonical: `/${countryCode}/sobre-nosotros` },
-    openGraph: {
-      title: "Sobre Y2K Fit Honduras · Compresión Gótica Hecha en Honduras",
+    ...shareMetadata({
+      title: "Sobre Y2K Fit Honduras · Ropa gótica de gym",
       description:
-        "Conoce la historia detrás de Y2K Fit Honduras — la primera marca local de ropa deportiva gótica.",
-      type: "website",
-      url: `/${countryCode}/sobre-nosotros`,
-      images: ["/opengraph-image.png"],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: "Sobre Y2K Fit Honduras · Compresión Gótica Hecha en Honduras",
-      description:
-        "Conoce la historia detrás de Y2K Fit Honduras — la primera marca local de ropa deportiva gótica.",
-      images: ["/opengraph-image.png"],
-    },
+        "Conoce la historia detrás de Y2K Fit Honduras, la primera tienda de ropa gótica de gym del país.",
+      path: `/${countryCode}/sobre-nosotros`,
+    }),
   }
 }
 
@@ -41,7 +34,7 @@ export default function SobreNosotrosPage() {
         </h1>
         <p className="mt-6 text-base small:text-lg leading-relaxed">
           Y2K Fit Honduras nace para llenar un vacío: en Centroamérica nadie
-          estaba haciendo ropa de gym con estética oscura y gotica. Los que querían algo como Breathe Divinity o Midnight
+          estaba haciendo ropa de gym con estética oscura y gotica. Los que querían algo como Midnight
           Studios tenían que pagar envío internacional y esperar semanas. Hoy
           ya no.
         </p>
@@ -65,7 +58,7 @@ export default function SobreNosotrosPage() {
           </h2>
           <p className="mt-4 leading-relaxed">
             Si entrenas distinto, si la ropa de gym genérica no te representa,
-            si te llama la estética de Breathe Divinity y quieres apoyar a una tienda local, esto es para vos. Nuestra audiencia tiene entre 17 y
+            si te llama la estética gótica y quieres apoyar a una tienda local, esto es para vos. Nuestra audiencia tiene entre 17 y
             28 años, vive entre Tegucigalpa, San Pedro Sula y el resto del
             país, y quiere ropa que sea distinta, no uniforme.
           </p>

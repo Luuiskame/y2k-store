@@ -34,7 +34,7 @@ const StoreTemplate = ({
           {/* Phones skip it: the trust strip right below already says it,
               and every line here pushes the first product further down. */}
           <p className="mt-2 hidden text-sm leading-relaxed text-brand-silver-ash small:block">
-            Camisetas de compresión góticas, joggers y drops limitados, con
+            Camisetas de compresión góticas, hoodies, joggers y buzos, con
             envío a toda Honduras.
           </p>
         </div>
@@ -55,14 +55,14 @@ const StoreTemplate = ({
           id="store-about"
           className="font-heading text-base uppercase tracking-[0.14em] text-brand-ghost-white small:text-lg"
         >
-          Ropa gótica y estilo Y2K en Honduras
+          Ropa gótica de gym y estilo Y2K en Honduras
         </h2>
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-brand-silver-ash">
           Bienvenido a la tienda de Y2K Fit Honduras, la primera tienda de ropa
-          gótica y estilo Y2K del país. Aquí encuentras camisetas de
-          compresión, ropa deportiva oscura y drops limitados inspirados en
-          Breathe Divinity. Compra ropa y2k online con envío a todo Honduras
-          — Tegucigalpa, San Pedro Sula y el resto del país.
+          gótica y estilo Y2K del país. Aquí encuentras ropa gótica de gym:
+          camisetas de compresión, camisetas oversize, hoodies, joggers y
+          buzos, en drops limitados. Compra ropa y2k online con envío a todo
+          Honduras — Tegucigalpa, San Pedro Sula y el resto del país.
         </p>
       </section>
     </div>

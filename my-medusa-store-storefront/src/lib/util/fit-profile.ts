@@ -22,8 +22,8 @@ const JOGGER = /\b(joggers?|buzos?)\b/
 
 /**
  * Joggers carry no fit tag, only the quality one, and the product page does
- * not load categories — so the name and collection ("Jogger Breathe divinity…",
- * "Joggers o Buzos Y2k estilo gótico") are what tell them apart.
+ * not load categories — so the name and collection ("Jogger gótico…",
+ * "Joggers y buzos góticos") are what tell them apart.
  */
 const isJogger = (product: ProfiledProduct): boolean =>
   JOGGER.test(

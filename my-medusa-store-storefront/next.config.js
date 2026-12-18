@@ -46,6 +46,18 @@ const nextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }]
   },
+  async redirects() {
+    return [
+      {
+        // The share picture used to be a file at this address. Links shared
+        // back then still name it in the previews that WhatsApp and Facebook
+        // keep, so the address goes on answering, with the picture of today.
+        source: "/opengraph-image.png",
+        destination: "/api/share",
+        permanent: false,
+      },
+    ]
+  },
   logging: {
     fetches: {
       fullUrl: true,

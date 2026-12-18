@@ -194,7 +194,14 @@ export async function middleware(request: NextRequest) {
   // If no country code is set, we redirect to the relevant region.
   if (!urlHasCountryCode && countryCode) {
     redirectUrl = `${request.nextUrl.origin}/${countryCode}${redirectPath}${queryString}`
-    response = NextResponse.redirect(`${redirectUrl}`, 307)
+    // With one country the answer is the same for every visitor, so it can be
+    // permanent: a search engine then credits the address it lands on (the
+    // start page at /hn) instead of keeping the bare domain as a second copy.
+    // With several, where a visitor goes depends on where they are: temporary.
+    response = NextResponse.redirect(
+      `${redirectUrl}`,
+      regionMap.size === 1 ? 308 : 307
+    )
   } else if (!urlHasCountryCode && !countryCode) {
     // Handle case where no valid country code exists (empty regions)
     return new NextResponse(

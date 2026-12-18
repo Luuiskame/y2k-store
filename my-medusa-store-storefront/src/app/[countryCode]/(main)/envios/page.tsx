@@ -1,4 +1,6 @@
 import { Metadata } from "next"
+
+import { shareMetadata } from "@lib/config/seo"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
 export async function generateMetadata(props: {
@@ -9,21 +11,13 @@ export async function generateMetadata(props: {
   return {
     title: "Envíos a Toda Honduras · Tiempos, Costos y Cobertura",
     description:
-      "Envíos de Y2K Fit Honduras a Tegucigalpa, San Pedro Sula y todo el país. Tiempos, costos y cobertura de nuestra paquetería para camisetas de compresión góticas.",
+      "Envíos de Y2K Fit Honduras a Tegucigalpa, San Pedro Sula y todo el país. Tiempos, costos y cobertura de la paquetería para tu ropa gótica de gym.",
     alternates: { canonical: `/${countryCode}/envios` },
-    openGraph: {
-      title: "Envíos a Toda Honduras | Y2K Fit Honduras",
+    ...shareMetadata({
+      title: "Envíos a toda Honduras",
       description: "Cobertura, tiempos y costos de envío de Y2K Fit Honduras.",
-      type: "website",
-      url: `/${countryCode}/envios`,
-      images: ["/opengraph-image.png"],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: "Envíos a Toda Honduras | Y2K Fit Honduras",
-      description: "Cobertura, tiempos y costos de envío de Y2K Fit Honduras.",
-      images: ["/opengraph-image.png"],
-    },
+      path: `/${countryCode}/envios`,
+    }),
   }
 }
 
@@ -35,7 +29,7 @@ export default function EnviosPage() {
           Envíos a toda Honduras
         </h1>
         <p className="mt-6 text-base small:text-lg leading-relaxed">
-          Enviamos tus camisetas de compresión góticas a Tegucigalpa, San Pedro
+          Enviamos tu ropa gótica de gym a Tegucigalpa, San Pedro
           Sula, La Ceiba, Choluteca y cualquier rincón del país. Aquí están los
           tiempos, costos y la cobertura.
         </p>

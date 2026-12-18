@@ -23,14 +23,17 @@ import VerifiedBadge from "@modules/influencers/components/verified-badge"
 
 const MAX_TILES = 3
 
-type Tile = {
+export type Tile = {
   key: string
   media: InfluencerMedia
   influencer: Influencer
 }
 
-/** Round-robin so one prolific creator can't fill all three slots. */
-const flattenTiles = (influencers: Influencer[], limit: number): Tile[] => {
+/** Round-robin so one prolific creator can't fill every slot. */
+export const flattenTiles = (
+  influencers: Influencer[],
+  limit: number
+): Tile[] => {
   const tiles: Tile[] = []
   const depth = Math.max(...influencers.map((i) => i.media.length), 0)
 
@@ -59,7 +62,7 @@ const primarySocial = (influencer: Influencer) =>
     influencer.socials[0]
   )
 
-const CreatorCaption = ({ influencer }: { influencer: Influencer }) => {
+export const CreatorCaption = ({ influencer }: { influencer: Influencer }) => {
   const social = primarySocial(influencer)
   const Icon = social ? SOCIAL_ICONS[social.platform] : undefined
   const showFollowers =

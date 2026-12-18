@@ -1,3 +1,11 @@
+import { socialUrls } from "@lib/config/brand"
+import {
+  shareMetadata,
+  SITE_ALTERNATE_NAMES,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TITLE,
+} from "@lib/config/seo"
 import { getBaseURL } from "@lib/util/env"
 import { serializeJsonLd } from "@lib/util/json-ld"
 import { Metadata } from "next"
@@ -22,52 +30,28 @@ const inter = Inter({
 export const metadata: Metadata = {
   metadataBase: new URL(getBaseURL()),
   title: {
-    default:
-      "Y2K Fit Honduras | Camisetas de Compresión Gótica · Ropa Deportiva Oscura",
-    template: "%s | Y2K Fit Honduras",
+    default: SITE_TITLE,
+    template: `%s | ${SITE_NAME}`,
   },
-  description:
-    "Camisetas de compresión en Honduras con estética gótica. Ropa deportiva oscura inspirada en Breathe Divinity — la primera marca local de su tipo hecha en Honduras. Envíos a todo el país.",
-  keywords: [
-    "camisetas de compresión Honduras",
-    "ropa de compresión Honduras",
-    "compression shirt Honduras",
-    "ropa deportiva gótica",
-    "ropa gótica Honduras",
-    "ropa gym oscura",
-    "alternativa Breathe Divinity",
-    "Midnight Studios Honduras",
-    "y2k streetwear Honduras",
-    "ropa alternativa Tegucigalpa",
-    "ropa gym San Pedro Sula",
-    "Y2K Fit Honduras",
-  ],
-  applicationName: "Y2K Fit Honduras",
-  authors: [{ name: "Y2K Fit Honduras" }],
-  creator: "Y2K Fit Honduras",
-  publisher: "Y2K Fit Honduras",
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  authors: [{ name: SITE_NAME }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
   category: "ecommerce",
   formatDetection: {
     email: false,
     address: false,
     telephone: false,
   },
-  openGraph: {
-    type: "website",
-    locale: "es_HN",
-    siteName: "Y2K Fit Honduras",
-    title:
-      "Y2K Fit Honduras | Camisetas de Compresión Gótica · Ropa Deportiva Oscura",
-    description:
-      "Camisetas de compresión con estética gótica, hechas en Honduras. Inspirado en Breathe Divinity y la nueva ola de ropa deportiva oscura. Envíos a todo el país.",
-    url: "/",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Y2K Fit Honduras | Camisetas de Compresión Gótica",
-    description:
-      "Camisetas de compresión con estética gótica · Hecho en Honduras · Drop 001",
-  },
+  // What a page without its own gets. No canonical here: a page inherits what
+  // the layout sets, and every page that set none was telling search engines
+  // that its real address was the start page.
+  ...shareMetadata({
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    path: "/",
+  }),
   robots: {
     index: true,
     follow: true,
@@ -79,41 +63,37 @@ export const metadata: Metadata = {
       "max-video-preview": -1,
     },
   },
-  alternates: {
-    canonical: "/",
-    languages: {
-      "es-HN": "/hn",
-    },
-  },
 }
 
 export default function RootLayout(props: { children: React.ReactNode }) {
   const baseUrl = getBaseURL()
   const organizationJsonLd = {
     "@context": "https://schema.org",
-    "@type": "Organization",
-    name: "Y2K Fit Honduras",
-    alternateName: "Y2K Fit",
+    "@type": "OnlineStore",
+    name: SITE_NAME,
+    alternateName: SITE_ALTERNATE_NAMES[0],
     url: baseUrl,
     logo: `${baseUrl}/mainlogo.svg`,
     description:
-      "Marca hondureña de camisetas de compresión con estética gótica. Ropa deportiva oscura inspirada en Breathe Divinity.",
+      "Tienda en línea de ropa gótica de gym en Honduras: camisetas de compresión, hoodies, joggers y buzos con estilo Y2K.",
     address: {
       "@type": "PostalAddress",
       addressCountry: "HN",
     },
+    // The profiles that are the store's own: how a search engine ties them
+    // to this site and to each other.
+    sameAs: Object.values(socialUrls),
   }
+  // Google reads the name it prints above a result from here. Its guide asks
+  // for the name, the alternatives in order of preference, and the address of
+  // the start page.
   const websiteJsonLd = {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    name: "Y2K Fit Honduras",
+    name: SITE_NAME,
+    alternateName: SITE_ALTERNATE_NAMES,
     url: baseUrl,
     inLanguage: "es-HN",
-    potentialAction: {
-      "@type": "SearchAction",
-      target: `${baseUrl}/hn/store?q={search_term_string}`,
-      "query-input": "required name=search_term_string",
-    },
   }
 
   return (

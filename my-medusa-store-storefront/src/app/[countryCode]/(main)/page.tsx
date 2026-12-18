@@ -1,5 +1,11 @@
 import { Metadata } from "next"
+import { Suspense } from "react"
 
+import {
+  shareMetadata,
+  SITE_DESCRIPTION,
+  SITE_TITLE,
+} from "@lib/config/seo"
 import {
   listCatalogCollections,
   listCatalogProducts,
@@ -7,15 +13,21 @@ import {
   toCatalogEntry,
 } from "@lib/data/catalog"
 import { getRegion } from "@lib/data/regions"
-import { sortEntries } from "@lib/util/catalog"
+import { pickVaried, sortEntries } from "@lib/util/catalog"
+import { isLaidFlat, pickCoverPhotos } from "@lib/util/cover-photos"
+import { compareSizes } from "@lib/util/product-availability"
+import AvailableNow from "@modules/home/components/available-now"
 import Hero from "@modules/home/components/hero"
-import HomeCollections, {
-  HomeCategory,
-  HomeCollection,
-} from "@modules/home/components/home-collections"
-import ProductPreview from "@modules/products/components/product-preview"
+import HomeClosing from "@modules/home/components/home-closing"
+import HomeCreators from "@modules/home/components/home-creators"
+import HomeProof from "@modules/home/components/home-proof"
+import ShopByType, { TypeTile } from "@modules/home/components/shop-by-type"
+import SizeShortcut from "@modules/home/components/size-shortcut"
 
 export const revalidate = 600
+
+// One row on a computer, two on a phone.
+const AVAILABLE_SHOWN = 4
 
 export async function generateMetadata(props: {
   params: Promise<{ countryCode: string }>
@@ -23,27 +35,14 @@ export async function generateMetadata(props: {
   const { countryCode } = await props.params
 
   return {
-    title: {
-      absolute: "Y2K Fit Honduras | Ropa Gótica de Compresión y Estilo Y2K",
-    },
-    description:
-      "Tienda hondureña de ropa gótica: camisetas de compresión, estilo Y2K y ropa deportiva oscura inspirada en Breathe Divinity. Envíos a todo Honduras — Tegucigalpa y SPS.",
+    title: { absolute: SITE_TITLE },
+    description: SITE_DESCRIPTION,
     alternates: { canonical: `/${countryCode}` },
-    openGraph: {
-      title: "Y2K Fit Honduras | Ropa Gótica de Compresión y Estilo Y2K",
-      description:
-        "Ropa gótica y de compresión hecha en Honduras. Estilo Y2K, compresión técnica y estética oscura. Drops limitados.",
-      url: `/${countryCode}`,
-      type: "website",
-      images: ["/opengraph-image.png"],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: "Y2K Fit Honduras | Ropa Gótica de Compresión y Estilo Y2K",
-      description:
-        "Ropa gótica y de compresión hecha en Honduras. Estilo Y2K, compresión técnica y estética oscura. Drops limitados.",
-      images: ["/opengraph-image.png"],
-    },
+    ...shareMetadata({
+      title: SITE_TITLE,
+      description: SITE_DESCRIPTION,
+      path: `/${countryCode}`,
+    }),
   }
 }
 
@@ -60,9 +59,8 @@ export default async function Home(props: {
     return null
   }
 
-  // The same cached catalog list the store reads, split by collection here —
-  // one request for the whole page instead of one per rail. The category
-  // filter needs every product up front anyway: it runs in the browser.
+  // The same cached catalog list the store reads: one request feeds the hero,
+  // the products, the size chips and the type tiles.
   const [products, categories, collections] = await Promise.all([
     listCatalogProducts(region.id),
     listCategoryIndex(),
@@ -78,54 +76,72 @@ export default async function Home(props: {
     product,
   }))
 
-  // Newest drop first. Inside each rail, newest product first, with sold-out
-  // pieces moved to the end so a rail never opens on "Agotado".
-  const rails: HomeCollection[] = collections
-    .slice()
-    .sort(
-      (a, b) =>
-        (Date.parse(b.created_at ?? "") || 0) -
-        (Date.parse(a.created_at ?? "") || 0)
+  // Only what can be bought today, best sellers first, then the newest.
+  const available = sortEntries(
+    entries.filter((entry) => entry.inStock),
+    "best_selling"
+  )
+
+  // One per type of garment (the admin's top-level categories), so the four
+  // cards show the range of the store rather than four colours of its
+  // best-selling shirt. A garment filed under no category counts by its
+  // collection instead.
+  const typeIds = new Set(categories.topLevel.map((category) => category.id))
+
+  const featured = pickVaried(
+    available,
+    AVAILABLE_SHOWN,
+    (entry) =>
+      entry.categoryIds.find((id) => typeIds.has(id)) ??
+      entry.product.collection_id
+  ).map((entry) => entry.product)
+
+  const sizes = Array.from(
+    new Set(available.flatMap((entry) => entry.sizesInStock))
+  ).sort(compareSizes)
+
+  // Top-level categories in the admin's order, and only those with products:
+  // a tile that opens an empty page costs more trust than it earns. Each one
+  // shows a garment that is in stock when the category has any.
+  const tiles = categories.topLevel.flatMap((category): TypeTile[] => {
+    const inCategory = sortEntries(
+      entries.filter((entry) => entry.categoryIds.includes(category.id)),
+      "best_selling"
     )
-    .map((collection) => ({
-      id: collection.id,
-      title: collection.title,
-      handle: collection.handle,
-      items: sortEntries(
-        entries.filter(
-          (entry) => entry.product.collection_id === collection.id
-        ),
-        "created_at"
-      ).map(({ product, id, categoryIds }) => ({
-        id,
-        categoryIds,
-        card: <ProductPreview product={product} region={region} />,
-      })),
-    }))
-    .filter((rail) => rail.items.length > 0)
 
-  const railItems = rails.flatMap((rail) => rail.items)
+    if (!inCategory.length) return []
 
-  // Top-level categories only (a child would repeat its parent), in admin
-  // order, and only when a chip would show something.
-  const filters: HomeCategory[] = categories.topLevel
-    .map((category) => ({
-      id: category.id,
-      name: category.name,
-      handle: category.handle,
-      count: railItems.filter((item) => item.categoryIds.includes(category.id))
-        .length,
-    }))
-    .filter((category) => category.count > 0)
+    const cover =
+      inCategory.find((entry) => entry.product.thumbnail)?.product ?? null
+
+    return [
+      {
+        id: category.id,
+        name: category.name,
+        handle: category.handle,
+        photo: cover?.thumbnail ?? null,
+        laidFlat: isLaidFlat(cover?.title),
+      },
+    ]
+  })
 
   return (
-    <>
-      <Hero />
-      {/* The hero CTA anchors here. Id kept as-is so existing links and
-          shares don't break. */}
-      <div id="featured-collections" className="scroll-mt-16">
-        <HomeCollections categories={filters} collections={rails} />
-      </div>
-    </>
+    <div className="pb-8 small:pb-14">
+      <Hero photos={pickCoverPhotos(products, 2)} />
+      <AvailableNow products={featured} region={region} />
+      <SizeShortcut sizes={sizes} />
+      <ShopByType tiles={tiles} />
+
+      {/* Both read from outside the catalog (the creators' feed, the buyer
+          count). Streamed, so neither holds back the products above. */}
+      <Suspense fallback={null}>
+        <HomeCreators />
+      </Suspense>
+      <Suspense fallback={null}>
+        <HomeProof />
+      </Suspense>
+
+      <HomeClosing />
+    </div>
   )
 }
