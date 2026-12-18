@@ -1,9 +1,10 @@
 import { HttpTypes } from "@medusajs/types"
 import { getFitProfile } from "@lib/util/fit-profile"
-import { isUnisex } from "@lib/util/product-tags"
+import { isOriginal, isUnisex } from "@lib/util/product-tags"
 import Check from "@modules/common/icons/check"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import FitRecommendation from "@modules/products/components/fit-recommendation"
+import OriginalBadge from "@modules/products/components/original-badge"
 import RatingStars from "@modules/products/components/rating-stars"
 
 type ProductInfoProps = {
@@ -35,6 +36,8 @@ const ProductInfo = ({ product }: ProductInfoProps) => {
   const showAsList = benefits.length > 1
   const hasEnoughReviews = REVIEW_COUNT >= MIN_REVIEWS_TO_SHOW_STARS
   const hasFitRecommendation = getFitProfile(product) === "estandar"
+  const original = isOriginal(product)
+  const unisex = isUnisex(product)
 
   return (
     <div id="product-info" className="flex flex-col gap-y-5">
@@ -55,13 +58,19 @@ const ProductInfo = ({ product }: ProductInfoProps) => {
         {product.title}
       </h1>
 
-      {isUnisex(product) && (
-        <p
-          className="-mt-2 font-heading uppercase tracking-[0.18em] text-[11px] text-brand-silver-ash"
-          data-testid="product-unisex"
-        >
-          Unisex
-        </p>
+      {/* What the garment is, right under its name, the seal first. */}
+      {(original || unisex) && (
+        <div className="-mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+          {original && <OriginalBadge size="page" />}
+          {unisex && (
+            <p
+              className="font-heading uppercase tracking-[0.18em] text-[11px] text-brand-silver-ash"
+              data-testid="product-unisex"
+            >
+              Unisex
+            </p>
+          )}
+        </div>
       )}
 
       {hasEnoughReviews ? (

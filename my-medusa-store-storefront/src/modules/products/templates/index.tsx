@@ -1,5 +1,6 @@
 import React, { Suspense } from "react"
 
+import { isOriginal } from "@lib/util/product-tags"
 import Cash from "@modules/common/icons/cash"
 import FastDelivery from "@modules/common/icons/fast-delivery"
 import Refresh from "@modules/common/icons/refresh"
@@ -8,6 +9,7 @@ import ClientStories from "@modules/products/components/client-stories"
 import CreatorWall from "@modules/products/components/creator-wall"
 import FounderStrip from "@modules/products/components/founder-strip"
 import ImageGallery from "@modules/products/components/image-gallery"
+import OriginalBadge from "@modules/products/components/original-badge"
 import ProductActions from "@modules/products/components/product-actions"
 import ProductFAQ from "@modules/products/components/product-faq"
 import ProductOnboardingCta from "@modules/products/components/product-onboarding-cta"
@@ -76,7 +78,12 @@ const ProductTemplate: React.FC<ProductTemplateProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 small:gap-12">
           {/* Gallery — wide left column */}
           <div className="lg:col-span-7">
-            <ImageGallery images={images} />
+            <ImageGallery
+              images={images}
+              badge={
+                isOriginal(product) ? <OriginalBadge size="page" /> : undefined
+              }
+            />
           </div>
 
           {/* Sticky purchase column */}

@@ -4,7 +4,8 @@ import { getProductPrice } from "@lib/util/get-product-price"
 import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { getProductStock, getStockLine } from "@lib/util/product-availability"
-import { isBestSeller, isUnisex } from "@lib/util/product-tags"
+import { isBestSeller, isOriginal, isUnisex } from "@lib/util/product-tags"
+import OriginalBadge from "@modules/products/components/original-badge"
 import ProductPhotos from "./photos"
 import PreviewPrice from "./price"
 
@@ -34,6 +35,7 @@ export default async function ProductPreview({
   // grid. It sits top-left so it never collides with the "Destacado" badge,
   // and gives way to "Agotado": the one thing a shopper must know first.
   const bestSeller = !soldOut && isBestSeller(product)
+  const original = isOriginal(product)
 
   return (
     <LocalizedClientLink
@@ -57,27 +59,37 @@ export default async function ProductPreview({
             priority={priority}
           />
 
-          {soldOut && (
-            <span
-              className="absolute top-2 left-2 inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em]"
-              style={{
-                background: "var(--brand-void-black)",
-                border: "1px solid var(--brand-silver-ash)",
-                color: "var(--brand-ghost-white)",
-              }}
-              data-testid="sold-out-badge"
-            >
-              Agotado
-            </span>
-          )}
+          {/* The labels share the top-left corner and stack, so none of them
+              pushes another out: a phone card is too narrow for two side by
+              side. "Agotado" leads when it applies; otherwise the "Original"
+              seal does, in the same spot on every card that carries it. */}
+          {(soldOut || original || bestSeller) && (
+            <div className="absolute left-2 top-2 flex flex-col items-start gap-1">
+              {soldOut && (
+                <span
+                  className="inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em]"
+                  style={{
+                    background: "var(--brand-void-black)",
+                    border: "1px solid var(--brand-silver-ash)",
+                    color: "var(--brand-ghost-white)",
+                  }}
+                  data-testid="sold-out-badge"
+                >
+                  Agotado
+                </span>
+              )}
 
-          {bestSeller && (
-            <span
-              className="badge-glow absolute top-2 left-2 text-[9px] tracking-[0.12em] px-2 py-0.5"
-              data-testid="best-seller-badge"
-            >
-              Más vendido
-            </span>
+              {original && <OriginalBadge />}
+
+              {bestSeller && (
+                <span
+                  className="badge-glow text-[9px] tracking-[0.12em] px-2 py-0.5"
+                  data-testid="best-seller-badge"
+                >
+                  Más vendido
+                </span>
+              )}
+            </div>
           )}
 
           {isFeatured && (
