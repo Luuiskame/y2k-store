@@ -50,6 +50,15 @@ export const isUnisex = (
   product: TaggableProduct | null | undefined
 ): boolean => hasAnyTag(product, "Unisex")
 
+/**
+ * The original garment, as the owner marks it one by one. Shown as a seal on
+ * the card's photo and on the product page. Its own tag rather than a reading
+ * of the quality one, so either can be changed without the other.
+ */
+export const isOriginal = (
+  product: TaggableProduct | null | undefined
+): boolean => hasAnyTag(product, "Original")
+
 /** Social proof for the product card badge. */
 export const isBestSeller = (
   product: TaggableProduct | null | undefined

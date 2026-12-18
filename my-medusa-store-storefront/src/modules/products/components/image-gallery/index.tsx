@@ -8,11 +8,17 @@ import { useRef, useState } from "react"
 
 type ImageGalleryProps = {
   images: HttpTypes.StoreProductImage[]
+  /**
+   * A label laid over the photo's top-left corner, on a phone only: there the
+   * photo fills the first screen and the product's name is below it. On a
+   * computer the name is beside the photo and already carries the label.
+   */
+  badge?: React.ReactNode
 }
 
 const SWIPE_THRESHOLD = 40
 
-const ImageGallery = ({ images }: ImageGalleryProps) => {
+const ImageGallery = ({ images, badge }: ImageGalleryProps) => {
   const [active, setActive] = useState(0)
   const touchStartX = useRef<number | null>(null)
   const thumbsRef = useRef<HTMLDivElement>(null)
@@ -140,6 +146,12 @@ const ImageGallery = ({ images }: ImageGalleryProps) => {
               </div>
             ))}
           </div>
+
+          {badge && (
+            <div className="pointer-events-none absolute left-3 top-3 z-10 lg:hidden">
+              {badge}
+            </div>
+          )}
 
           {total > 1 && (
             <>
