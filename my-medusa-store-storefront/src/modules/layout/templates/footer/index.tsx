@@ -78,6 +78,7 @@ export default async function Footer() {
             alt=""
             width={22}
             height={31}
+            unoptimized
             className="h-7 w-5 opacity-85 invert small:h-[31px] small:w-[22px]"
           />
           <span className="font-heading text-sm uppercase tracking-[0.25em] text-brand-sacred-violet small:text-[15px]">

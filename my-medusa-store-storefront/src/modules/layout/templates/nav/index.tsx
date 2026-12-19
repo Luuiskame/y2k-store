@@ -43,6 +43,7 @@ export default async function Nav() {
                   alt=""
                   fill
                   priority
+                  unoptimized
                   className="object-contain invert opacity-90 group-hover/logo:opacity-100 transition-opacity duration-200"
                 />
               </span>

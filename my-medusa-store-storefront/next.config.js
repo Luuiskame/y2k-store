@@ -72,6 +72,19 @@ const nextConfig = {
     ignoreBuildErrors: false,
   },
   images: {
+    // Cloudflare resizes the photos, on the domain they already live on, and
+    // not the host that serves the pages: see src/lib/util/image-loader.ts.
+    loader: "custom",
+    loaderFile: "./src/lib/util/image-loader.ts",
+    // Each width here is one more copy of every photo for Cloudflare to make,
+    // and it counts them: 5,000 a month on its free plan. Next's own list has
+    // 16 widths. These 7 cover what the store shows, from an 80px thumbnail to
+    // the product gallery on a sharp desktop screen (the photos are uploaded
+    // 1100 to 2000px wide).
+    deviceSizes: [640, 828, 1200, 1600],
+    imageSizes: [96, 256, 384],
+    // Read only by Next's own optimizer, which the loader above replaces. They
+    // stay so that going back to it is removing two lines.
     remotePatterns: [
       {
         protocol: "http",
