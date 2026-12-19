@@ -102,6 +102,7 @@ const Hero = ({ photos }: HeroProps) => {
             alt="Y2K Fit Honduras"
             fill
             priority
+            unoptimized
             sizes="78px"
             className="object-contain invert"
           />

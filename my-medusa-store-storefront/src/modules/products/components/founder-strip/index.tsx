@@ -63,11 +63,14 @@ const FounderStrip = ({
         }}
       >
         <div className="flex items-center gap-5 min-w-0">
+          {/* founder.jpg cut down to 240px, three times the 80 it is shown at:
+              a file of the store is served as it is, nothing resizes it. */}
           <Image
-            src="/founder.jpg"
+            src="/founder-240.jpg"
             alt={`${BRAND.founderName}, ${BRAND.founderRole} de Y2K Fit`}
             width={80}
             height={80}
+            unoptimized
             className="rounded-full shrink-0 rotate"
           />
           <div className="flex flex-col gap-1 min-w-0">

@@ -49,11 +49,14 @@ const HomeProof = async () => {
 
       <div className={`${CARD} gap-4 small:items-start small:justify-center small:gap-5`}>
         <div className="flex items-center gap-4 small:gap-5">
+          {/* founder.jpg cut down to 240px, three times the 80 it is shown at:
+              a file of the store is served as it is, nothing resizes it. */}
           <Image
-            src="/founder.jpg"
+            src="/founder-240.jpg"
             alt={`${BRAND.founderName}, ${BRAND.founderRole} de Y2K Fit`}
             width={80}
             height={80}
+            unoptimized
             className="h-16 w-16 shrink-0 rounded-full border border-brand-sacred-violet object-cover small:h-20 small:w-20"
           />
           <div className="flex min-w-0 flex-col gap-1.5 small:gap-2">
