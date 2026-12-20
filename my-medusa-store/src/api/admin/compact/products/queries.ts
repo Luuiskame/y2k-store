@@ -5,15 +5,13 @@ import {
   getVariantAvailability,
 } from "@medusajs/framework/utils"
 
-import { canSell, toCompactProduct } from "../../../../lib/compact"
+import { CompactProduct, toCompactProduct } from "../../../../lib/compact"
 import type { Home } from "../../../../lib/product-editor"
+import { MAX_PRODUCTS } from "../../../../lib/product-search"
 
-type Filters = { q?: string; status?: "published"; id?: string | string[] }
-type Page = { take: number; skip: number }
+type Filters = { status?: "published"; id?: string }
 
 type Availability = Awaited<ReturnType<typeof getVariantAvailability>>
-
-const NEWEST_FIRST = { created_at: "DESC" } as const
 
 /**
  * How many of each variant can still be sold from the store's own sales
@@ -39,21 +37,29 @@ const availabilityOf = async (
     : {}
 }
 
-/** A page of products as the phone shows them, and how many there are in all. */
+/**
+ * The products as the phone shows them, newest first. All of them and not a
+ * page: what a list is ordered and searched by (how many are left of each
+ * size, words as people type them) is not something the database can be asked.
+ */
 export const listCompactProducts = async (
   container: MedusaContainer,
   home: Home,
-  filters: Filters,
-  page: Page
-) => {
+  filters: Filters
+): Promise<CompactProduct[]> => {
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
-  const { data, metadata } = await query.graph({
+  const { data } = await query.graph({
     entity: "product",
     fields: [
       "id",
       "title",
+      "description",
       "thumbnail",
       "status",
+      "categories.name",
+      "collection.title",
+      "type.value",
+      "tags.value",
       "options.id",
       "variants.id",
       "variants.title",
@@ -70,47 +76,11 @@ export const listCompactProducts = async (
       "variants.inventory_items.inventory.location_levels.reserved_quantity",
     ],
     filters: filters as any,
-    pagination: { ...page, order: NEWEST_FIRST },
+    pagination: { take: MAX_PRODUCTS, skip: 0, order: { created_at: "DESC" } },
     context: { variants: { calculated_price: QueryContext(home) } },
   })
   const products = data as any[]
   const availability = await availabilityOf(container, products)
 
-  return {
-    products: products.map((product) => toCompactProduct(product, availability)),
-    count: metadata?.count ?? products.length,
-  }
-}
-
-/** Many times the catalog. */
-const MAX_PRODUCTS = 2000
-
-/**
- * The products with something left to sell, newest first. How many are left
- * is worked out from the stock of every size and what open orders have set
- * aside, which the database cannot be asked to filter by: so every product is
- * looked at, with the little it takes to tell, and only then is a page read.
- */
-export const listSellableProductIds = async (
-  container: MedusaContainer,
-  filters: Filters
-): Promise<string[]> => {
-  const query = container.resolve(ContainerRegistrationKeys.QUERY)
-  const { data } = await query.graph({
-    entity: "product",
-    fields: [
-      "id",
-      "variants.id",
-      "variants.manage_inventory",
-      "variants.allow_backorder",
-    ],
-    filters: filters as any,
-    pagination: { take: MAX_PRODUCTS, skip: 0, order: NEWEST_FIRST },
-  })
-  const products = data as any[]
-  const availability = await availabilityOf(container, products)
-
-  return products
-    .filter((product) => canSell(product, availability))
-    .map((product) => product.id)
+  return products.map((product) => toCompactProduct(product, availability))
 }

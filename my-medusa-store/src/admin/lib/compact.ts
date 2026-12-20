@@ -1,5 +1,6 @@
-import { useInfiniteQuery } from "@tanstack/react-query"
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 
+import { MAX_PRODUCTS } from "../../lib/product-search"
 import { sdk } from "./client"
 
 /**
@@ -68,13 +69,17 @@ export type CompactProduct = {
   title: string
   thumbnail: string | null
   status: string
+  /** The names of its categories. */
+  categories: string[]
+  /** Its collection, type and tags: what else it is found by. */
+  keywords: string
+  description: string
   takes_sizes: boolean
   variants: CompactVariant[]
 }
 
-type ProductsPage = {
+type Catalog = {
   products: CompactProduct[]
-  count: number
   currency_code: string | null
 }
 
@@ -121,36 +126,22 @@ export const useCompactOrders = ({
     enabled,
   })
 
-export const useCompactProducts = ({
-  q,
-  status = "published",
-  pageSize = 12,
-  enabled = true,
-}: {
-  q: string
-  status?: "published" | "available" | "all"
-  pageSize?: number
-  enabled?: boolean
-}) =>
-  useInfiniteQuery({
-    queryKey: [...COMPACT_PRODUCTS_KEY, status, pageSize, q],
-    queryFn: ({ pageParam }) =>
-      sdk.client.fetch<ProductsPage>("/admin/compact/products", {
-        query: {
-          status,
-          limit: pageSize,
-          offset: pageParam,
-          ...(q ? { q } : {}),
-        },
+/**
+ * Every product at once, drafts too: the newest first and the sold-out ones
+ * last. The whole catalog weighs less than one of its photos, and with all of
+ * it here the screens search and filter it as it is typed, with no wait.
+ */
+export const useCatalog = () =>
+  useQuery({
+    queryKey: [...COMPACT_PRODUCTS_KEY, "all"],
+    queryFn: () =>
+      sdk.client.fetch<Catalog>("/admin/compact/products", {
+        query: { status: "all", limit: MAX_PRODUCTS },
       }),
-    initialPageParam: 0,
-    getNextPageParam: (last, pages) => {
-      const loaded = pages.reduce((count, page) => count + page.products.length, 0)
-      return loaded < last.count && last.products.length > 0 ? loaded : undefined
-    },
-    // How many there are changes with every order: never an old number.
+    // How many there are changes with every order: asked for again each time a
+    // screen opens, and on coming back to one that was left for a while.
     refetchOnMount: "always",
-    enabled,
+    refetchOnWindowFocus: true,
   })
 
 /**

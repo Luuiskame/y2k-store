@@ -161,6 +161,11 @@ export type CompactProduct = {
   title: string
   thumbnail: string | null
   status: string
+  /** The names of its categories. */
+  categories: string[]
+  /** What else to find it by (see `product-search.ts`): collection, type, tags. */
+  keywords: string
+  description: string
   /** Whether it is sold by size alone, so a phone can add one to it. */
   takes_sizes: boolean
   variants: CompactVariant[]
@@ -173,17 +178,8 @@ const stockOf = (variant: any): CompactVariant["stock"] => {
   return stock && { stocked: stock.stocked, reserved: stock.reserved }
 }
 
-/**
- * Whether the store can sell any size of a product right now: there are
- * units left of it, it can be sold without any, or nobody counts them.
- */
-export const canSell = (product: any, availability: Availability): boolean =>
-  (product.variants ?? []).some(
-    (variant: any) =>
-      !variant.manage_inventory ||
-      variant.allow_backorder ||
-      num(availability[variant.id]?.availability) > 0
-  )
+const names = (values: unknown[]): string[] =>
+  values.filter((value): value is string => typeof value === "string" && !!value)
 
 export const toCompactProduct = (
   product: any,
@@ -193,6 +189,13 @@ export const toCompactProduct = (
   title: product.title ?? "Producto",
   thumbnail: product.thumbnail ?? null,
   status: product.status ?? "draft",
+  categories: names((product.categories ?? []).map((category: any) => category?.name)),
+  keywords: names([
+    product.collection?.title,
+    product.type?.value,
+    ...(product.tags ?? []).map((tag: any) => tag?.value),
+  ]).join(" "),
+  description: product.description ?? "",
   takes_sizes: !!sizeOptionOf(product),
   variants: [...(product.variants ?? [])].sort(compareVariants).map((variant: any) => {
     const amount = Number(variant.calculated_price?.calculated_amount)

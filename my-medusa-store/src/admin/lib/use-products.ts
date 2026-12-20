@@ -6,8 +6,8 @@ import { useLocation } from "react-router-dom"
 import { tr } from "../i18n/tr"
 import { sdk } from "./client"
 import { COMPACT_PRODUCTS_KEY, errorMessage } from "./compact"
-import type { NewProductInput } from "./new-product"
-import type { EditableProduct, ProductChanges } from "./product-edits"
+import type { FiledProduct, NewProductInput } from "./new-product"
+import type { ProductChanges } from "./product-edits"
 
 /**
  * Adding and changing products from a phone. Each save is one request the
@@ -29,14 +29,17 @@ const readAgain = (queryClient: QueryClient) =>
     PRODUCT_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey }))
   )
 
-type EditableResponse = { product: EditableProduct; currency_code: string }
+/** One product with its units, its prices and where it is filed. */
+export const fetchProduct = (productId: string) =>
+  sdk.client.fetch<{ product: FiledProduct; currency_code: string }>(
+    `/admin/compact/products/${productId}`
+  )
 
-/** One product with its units, its prices and what can be changed of it. */
+/** That product on its own page, where it is changed. */
 export const useEditableProduct = (productId: string) => {
   const query = useQuery({
     queryKey: [...COMPACT_PRODUCTS_KEY, "one", productId],
-    queryFn: () =>
-      sdk.client.fetch<EditableResponse>(`/admin/compact/products/${productId}`),
+    queryFn: () => fetchProduct(productId),
     refetchOnMount: "always",
   })
 
@@ -114,9 +117,21 @@ export const useCreateProduct = (onCreated: () => void) => {
 const ALL_LABELS = 100
 
 /**
- * The collections and tags a product can be put in. Under Medusa's own keys
- * for its lists, so one added in its pages is here the next time.
+ * The categories, collections and tags a product can be put in. Under
+ * Medusa's own keys for its lists, so one added in its pages is here the next
+ * time.
  */
+export const useCategories = () =>
+  useQuery({
+    queryKey: ["categories", "list", "y2k-new-product"],
+    queryFn: () =>
+      sdk.admin.productCategory.list({ limit: ALL_LABELS, fields: "id,name" }),
+    select: ({ product_categories }) =>
+      product_categories
+        .map(({ id, name }) => ({ id, name }))
+        .sort((a, b) => a.name.localeCompare(b.name, "es")),
+  })
+
 export const useCollections = () =>
   useQuery({
     queryKey: ["collections", "list", "y2k-new-product"],

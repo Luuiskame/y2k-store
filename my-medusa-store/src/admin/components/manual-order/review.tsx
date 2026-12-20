@@ -154,7 +154,7 @@ export const ReviewModal = ({
                   <li key={item.id} className="flex items-center gap-3">
                     <Thumb src={item.thumbnail} alt="" size="sm" />
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <Text size="small" leading="compact" weight="plus" className="truncate">
+                      <Text size="small" leading="compact" weight="plus">
                         {item.title}
                       </Text>
                       <Text size="xsmall" leading="compact" className="text-ui-fg-subtle">

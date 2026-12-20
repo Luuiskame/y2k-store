@@ -109,6 +109,7 @@ describe("where a new product goes", () => {
           { size: "Única", units: 0 },
         ],
         photos: ["https://m/1.jpg", "https://m/2.jpg"],
+        category_ids: ["pcat_1"],
         status: "draft",
       },
       {
@@ -125,6 +126,7 @@ describe("where a new product goes", () => {
       status: "draft",
       thumbnail: "https://m/1.jpg",
       images: [{ url: "https://m/1.jpg" }, { url: "https://m/2.jpg" }],
+      category_ids: ["pcat_1"],
       tags: [],
       options: [{ title: "Medidas", values: ["XL", "Única"] }],
     })

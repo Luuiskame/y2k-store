@@ -81,6 +81,7 @@ export type NewProduct = {
   /** Addresses of photos already uploaded; the first is the cover. */
   photos: string[]
   collection_id?: string | null
+  category_ids?: string[]
   tag_ids?: string[]
   status: "published" | "draft"
 }
@@ -103,6 +104,7 @@ export const buildNewProduct = (input: NewProduct, store: StoreDefaults) => {
     thumbnail: input.photos[0],
     images: input.photos.map((url) => ({ url })),
     collection_id: input.collection_id || undefined,
+    category_ids: input.category_ids ?? [],
     tags: (input.tag_ids ?? []).map((id) => ({ id })),
     sales_channels: [{ id: store.sales_channel_id }],
     shipping_profile_id: store.shipping_profile_id,

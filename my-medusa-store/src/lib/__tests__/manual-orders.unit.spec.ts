@@ -11,7 +11,7 @@ import {
   StoreCartsQuerySchema,
 } from "../../api/admin/manual-orders/validators"
 import ContraEntregaProviderService from "../../modules/contra-entrega/service"
-import { canSell, orderMatchesView, toCompactOrder, toCompactProduct } from "../compact"
+import { orderMatchesView, toCompactOrder, toCompactProduct } from "../compact"
 import {
   BAC_PROVIDER_ID,
   CONTRA_ENTREGA_PROVIDER_ID,
@@ -682,14 +682,25 @@ describe("compact products", () => {
     expect(takes({})).toBe(false)
   })
 
-  it("is available when the store can sell any of its sizes", () => {
-    const counted = (id: string, patch = {}) => ({ id, manage_inventory: true, allow_backorder: false, ...patch })
-    const sells = (...variants: object[]) => canSell({ variants }, { v_s: { availability: 0 }, v_m: { availability: 2 } })
-    expect(sells(counted("v_s"), counted("v_m"))).toBe(true)
-    expect(sells(counted("v_s"), counted("v_unknown"))).toBe(false)
-    expect(sells(counted("v_s", { allow_backorder: true }))).toBe(true)
-    expect(sells(counted("v_s", { manage_inventory: false }))).toBe(true)
-    expect(sells()).toBe(false)
+  it("carries the words to find it by that its name does not say", () => {
+    const filed = {
+      ...product,
+      description: "Con estampado",
+      categories: [{ id: "pcat_1", name: "Manga larga" }, null],
+      collection: { title: "Premium" },
+      type: { value: "Camiseta" },
+      tags: [{ value: "Unisex" }, { value: "Original" }],
+    }
+    expect(toCompactProduct(filed, {})).toMatchObject({
+      categories: ["Manga larga"],
+      keywords: "Premium Camiseta Unisex Original",
+      description: "Con estampado",
+    })
+    expect(toCompactProduct({ ...product, collection: null, type: null }, {})).toMatchObject({
+      categories: [],
+      keywords: "",
+      description: "",
+    })
   })
 })
 
@@ -750,6 +761,8 @@ describe("request validation", () => {
     expect(CompactOrdersQuerySchema.parse({ view: "unpaid", offset: "15" })).toEqual({ view: "unpaid", offset: 15 })
     expect(CompactOrdersQuerySchema.safeParse({ view: "otra" }).success).toBe(false)
     expect(CompactProductsQuerySchema.parse({ status: "all", q: "camisa" })).toEqual({ status: "all", q: "camisa" })
-    expect(CompactProductsQuerySchema.safeParse({ limit: "500" }).success).toBe(false)
+    // The whole catalog at once, which is how the phone screens ask for it.
+    expect(CompactProductsQuerySchema.parse({ limit: "2000" })).toEqual({ limit: 2000 })
+    expect(CompactProductsQuerySchema.safeParse({ limit: "2001" }).success).toBe(false)
   })
 })

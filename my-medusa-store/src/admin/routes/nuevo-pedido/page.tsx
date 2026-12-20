@@ -1,6 +1,6 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { Plus } from "@medusajs/icons"
-import { Button, Container, Heading, Text, toast } from "@medusajs/ui"
+import { Button, Container, Heading, Text, toast, usePrompt } from "@medusajs/ui"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 
@@ -33,6 +33,7 @@ import {
   fetchStoreCart,
   useCreateWorkingCart,
 } from "../../lib/manual-orders"
+import { useIsPhone } from "../../lib/use-media"
 import "../../theme/boot"
 
 /** The form in progress, kept for this app session (see `Draft`). */
@@ -63,13 +64,15 @@ const writeDraft = (draft: Draft | null) => {
  * WhatsApp or Instagram, and above all pago contra entrega, which in the
  * storefront only sends the customer to WhatsApp and never becomes an order.
  *
- * One screen, top to bottom: optionally start from the cart the customer
- * left in the store, choose products, say who it is for, then review the
- * totals the server computed and create it. Built for a phone first: this is
- * what the "+" in the bottom bar opens.
+ * One screen: choose products, or start from the cart the customer left in
+ * the store, say who it is for, then review the totals the server computed
+ * and create it. Built for a phone first: this is what the "+" in the bottom
+ * bar opens.
  */
 const NuevoPedidoPage = () => {
   const words = useT().manualOrder
+  const phone = useIsPhone()
+  const prompt = usePrompt()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
@@ -122,6 +125,22 @@ const NuevoPedidoPage = () => {
       setLoadingCart(null)
     }
   }, [])
+
+  /** A cart fills in the whole form: over one already started, it asks. */
+  const onPickCart = async (cartId: string) => {
+    const sure =
+      blank ||
+      (await prompt({
+        title: words.carts.ask,
+        description: words.carts.askDetail,
+        confirmText: words.carts.use,
+        cancelText: words.carts.cancel,
+        variant: "confirmation",
+      }))
+    if (sure) {
+      pickCart(cartId)
+    }
+  }
 
   // /nuevo-pedido?cart=cart_… opens with that cart loaded.
   const linkedCart = searchParams.get("cart")
@@ -182,14 +201,35 @@ const NuevoPedidoPage = () => {
   }, [units])
   const showErrors = attempted && units > 0
 
+  const storeCarts = (
+    <StoreCartsSection
+      key="carts"
+      loaded={source}
+      loadingId={loadingCart}
+      onPick={onPickCart}
+      onClear={() => setSource(null)}
+    />
+  )
+  const products = (
+    <ProductPicker
+      key="products"
+      lines={lines}
+      currency={currency}
+      onChange={setLines}
+      onCurrency={setCurrency}
+    />
+  )
+
   return (
     <div className="flex flex-col gap-y-3" data-y2k-ready>
-      <Container className="flex items-start justify-between gap-4 px-6 py-4">
+      <Container className="flex items-center justify-between gap-4 px-6 py-4">
         <div className="flex flex-col gap-1">
           <Heading>{words.title}</Heading>
-          <Text size="small" leading="compact" className="text-ui-fg-subtle">
-            {words.intro}
-          </Text>
+          {!phone && (
+            <Text size="small" leading="compact" className="text-ui-fg-subtle">
+              {words.intro}
+            </Text>
+          )}
         </div>
         {!blank && (
           <Button size="small" variant="secondary" className="shrink-0" onClick={startOver}>
@@ -198,19 +238,9 @@ const NuevoPedidoPage = () => {
         )}
       </Container>
 
-      <StoreCartsSection
-        loaded={source}
-        loadingId={loadingCart}
-        onPick={pickCart}
-        onClear={() => setSource(null)}
-      />
-
-      <ProductPicker
-        lines={lines}
-        currency={currency}
-        onChange={setLines}
-        onCurrency={setCurrency}
-      />
+      {/* On a phone the products are one button, with the carts in sight
+          under it; on a computer they are a list, which goes after. */}
+      {phone ? [products, storeCarts] : [storeCarts, products]}
 
       <CustomerFormSection
         customer={customer}

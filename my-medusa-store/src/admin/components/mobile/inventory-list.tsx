@@ -1,17 +1,18 @@
 import { Plus } from "@medusajs/icons"
 import { Button, Heading, Text } from "@medusajs/ui"
-import { useState } from "react"
+import { memo, useDeferredValue, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 
+import { findProducts, isOfSize, isSoldOut } from "../../../lib/product-search"
 import { useT } from "../../i18n/use-t"
 import {
   CompactProduct,
   CompactVariant,
   errorMessage,
-  useCompactProducts,
+  useCatalog,
 } from "../../lib/compact"
 import { LOW_STOCK, stockLevel } from "../../lib/products-format"
-import { readStored, useDebounced, writeStored } from "../../lib/use-debounced"
+import { readStored, writeStored } from "../../lib/use-debounced"
 import { Thumb } from "../common/thumb"
 import { StockEditor } from "../products/stock-editor"
 import {
@@ -19,8 +20,8 @@ import {
   Chip,
   EmptyState,
   ErrorState,
-  ListFooter,
   SearchField,
+  SoldOutLast,
 } from "./parts"
 
 type View = "all" | "low" | "out"
@@ -28,34 +29,72 @@ type View = "all" | "low" | "out"
 const VIEW_KEY = "y2k-inventory-view"
 const VIEWS: readonly View[] = ["all", "low", "out"]
 
-const matchesView = (variant: CompactVariant, view: View): boolean => {
-  return view === "all" || stockLevel(variant.available) === view
+/** Whether a size is listed: of those asked for, and as low as asked for. */
+const isListed = (
+  variant: CompactVariant,
+  view: View,
+  sizes: readonly string[]
+): boolean =>
+  isOfSize(variant, sizes) &&
+  (view === "all" || stockLevel(variant.available) === view)
+
+/**
+ * The catalog in the order it had when the page opened, and each product as
+ * it was then. Counting units is done here: a card that went to another part
+ * of the list as soon as it was saved would look like it was gone.
+ */
+const useSteadyCatalog = () => {
+  const query = useCatalog()
+  const products = query.data?.products
+
+  // Taken again only once: what is kept from another visit is shown until
+  // today's numbers are here.
+  const opened = useMemo(
+    () => new Map(products?.map((product, at) => [product.id, { product, at }])),
+    [!products, query.isFetchedAfterMount]
+  )
+  const steady = useMemo(() => {
+    // One made since then goes first, like any new one.
+    const placeOf = ({ id }: CompactProduct) => opened.get(id)?.at ?? -1
+    return products && [...products].sort((a, b) => placeOf(a) - placeOf(b))
+  }, [products, opened])
+
+  return {
+    query,
+    products: steady,
+    wasSoldOut: (product: CompactProduct, sizes: readonly string[]) =>
+      isSoldOut(opened.get(product.id)?.product ?? product, sizes),
+  }
 }
 
-const ProductCard = ({
+const ProductCard = memo(function ProductCard({
   product,
   view,
+  sizes,
 }: {
   product: CompactProduct
   view: View
-}) => (
-  <li className="bg-ui-bg-base shadow-elevation-card-rest flex flex-col rounded-xl">
-    <Link
-      to={`/products/${product.id}`}
-      className="focus-visible:shadow-borders-interactive-with-focus flex items-center gap-3 rounded-t-xl px-4 pt-4 outline-none"
-    >
-      <Thumb src={product.thumbnail} alt="" size="sm" />
-      <Text size="base" leading="compact" weight="plus" className="line-clamp-2">
-        {product.title}
-      </Text>
-    </Link>
-    <StockEditor
-      product={product}
-      shows={(variant) => matchesView(variant, view)}
-      className="px-4"
-    />
-  </li>
-)
+  sizes: readonly string[]
+}) {
+  return (
+    <li className="bg-ui-bg-base shadow-elevation-card-rest flex flex-col rounded-xl">
+      <Link
+        to={`/products/${product.id}`}
+        className="focus-visible:shadow-borders-interactive-with-focus flex items-center gap-3 rounded-t-xl px-4 pt-4 outline-none"
+      >
+        <Thumb src={product.thumbnail} alt="" size="sm" />
+        <Text size="base" leading="compact" weight="plus" className="line-clamp-2">
+          {product.title}
+        </Text>
+      </Link>
+      <StockEditor
+        product={product}
+        shows={(variant) => isListed(variant, view, sizes)}
+        className="px-4"
+      />
+    </li>
+  )
+})
 
 /**
  * The inventory page on a phone: stock by product and size, with a minus and
@@ -63,7 +102,8 @@ const ProductCard = ({
  * only by its size ("M"), which says nothing without the product next to it.
  *
  * The number edited is what is in the warehouse; what can be sold is that
- * minus what open orders have reserved. Changes are saved per product.
+ * minus what open orders have reserved. Changes are saved per product. A size
+ * in the search ("hoodie m") leaves only that size of each.
  *
  * Rendered by the `inventory_item.list.before` widget; the class on its root
  * hides Medusa's own table below it (see theme.css).
@@ -73,22 +113,19 @@ export const MobileInventory = () => {
   const words = t.catalog.inventory
   const [view, setView] = useState<View>(() => readStored(VIEW_KEY, VIEWS, "all"))
   const [search, setSearch] = useState("")
-  const q = useDebounced(search.trim(), 350)
+  const q = useDeferredValue(search.trim())
 
-  const query = useCompactProducts({ q, status: "all", pageSize: 20 })
-  const pages = query.data?.pages ?? []
-  const products = pages.flatMap((page) => page.products)
-  const total = pages[0]?.count ?? 0
+  const { query, products, wasSoldOut } = useSteadyCatalog()
+  const { found, sizes } = useMemo(() => findProducts(products ?? [], q), [products, q])
 
+  const listed = (product: CompactProduct, which: View) =>
+    product.variants.filter((variant) => isListed(variant, which, sizes)).length
   const count = (which: View) =>
-    products.reduce(
-      (sum, product) =>
-        sum + product.variants.filter((variant) => matchesView(variant, which)).length,
-      0
-    )
-  const visible = products.filter((product) =>
-    product.variants.some((variant) => matchesView(variant, view))
-  )
+    found.reduce((sum, product) => sum + listed(product, which), 0)
+
+  const visible = found.filter((product) => listed(product, view) > 0)
+  const first = visible.filter((product) => !wasSoldOut(product, sizes))
+  const soldOut = visible.filter((product) => wasSoldOut(product, sizes))
 
   const choose = (next: View) => {
     setView(next)
@@ -110,7 +147,7 @@ export const MobileInventory = () => {
       <SearchField
         value={search}
         onChange={setSearch}
-        placeholder={t.catalog.searchProduct}
+        placeholder={t.catalog.searchExample}
         label={words.searchLabel}
       />
 
@@ -126,13 +163,13 @@ export const MobileInventory = () => {
         </Chip>
       </div>
 
-      {query.isLoading ? (
+      {query.isPending ? (
         <div className="flex flex-col gap-3">
           {Array.from({ length: 3 }, (_, i) => (
             <CardSkeleton key={i} lines={5} />
           ))}
         </div>
-      ) : query.isError && products.length === 0 ? (
+      ) : !products ? (
         <ErrorState
           message={errorMessage(query.error, words.loadError)}
           onRetry={() => query.refetch()}
@@ -153,28 +190,18 @@ export const MobileInventory = () => {
             ? t.orders.list.nothingMatches(q)
             : view === "all"
             ? undefined
-            : query.hasNextPage
-            ? words.amongLoaded
             : view === "low"
             ? words.noneAtOrUnder(LOW_STOCK)
             : words.noneAtZero}
         </EmptyState>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {visible.map((product) => (
-            <ProductCard key={product.id} product={product} view={view} />
-          ))}
-        </ul>
-      )}
-
-      {products.length > 0 && (
-        <ListFooter
-          shown={products.length}
-          total={total}
-          noun={words.noun}
-          hasMore={!!query.hasNextPage}
-          loading={query.isFetchingNextPage}
-          onMore={() => query.fetchNextPage()}
+        <SoldOutLast
+          first={first}
+          soldOut={soldOut}
+          sizes={sizes}
+          card={(product) => (
+            <ProductCard key={product.id} product={product} view={view} sizes={sizes} />
+          )}
         />
       )}
     </div>

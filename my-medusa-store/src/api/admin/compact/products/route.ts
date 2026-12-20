@@ -5,9 +5,10 @@ import type {
 } from "@medusajs/framework/http"
 
 import { readHomeRegion } from "../../../../lib/home-region"
+import { canSell, findProducts, soldOutApart } from "../../../../lib/product-search"
 import { createProductWithStockWorkflow } from "../../../../workflows/products/create-product-with-stock"
 import type { CompactProductsQuery, NewProductBody } from "../validators"
-import { listCompactProducts, listSellableProductIds } from "./queries"
+import { listCompactProducts } from "./queries"
 
 const DEFAULT_LIMIT = 12
 
@@ -20,6 +21,10 @@ const DEFAULT_LIMIT = 12
  * The admin's own product list has neither: its prices are the raw price
  * rows and its stock is not per sales channel. Used by "Nuevo pedido" to
  * pick products, and by the phone views of Productos and Inventario.
+ *
+ * Newest first, with the sold-out ones after the rest. Those screens ask for
+ * the whole catalog once and search it themselves; `q` and the pages are for
+ * whoever wants less.
  */
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const { q, status, limit, offset } = req.validatedQuery as CompactProductsQuery
@@ -29,33 +34,23 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     return res.json({ products: [], count: 0, currency_code: null })
   }
 
-  const search = (q ?? "").trim()
-  const take = limit ?? DEFAULT_LIMIT
-  const skip = offset ?? 0
-  const filters = search ? { q: search } : {}
-
-  if (status === "available") {
-    const ids = await listSellableProductIds(req.scope, filters)
-    const page = ids.slice(skip, skip + take)
-    const { products } = page.length
-      ? await listCompactProducts(req.scope, home, { id: page }, { take, skip: 0 })
-      : { products: [] }
-
-    return res.json({
-      currency_code: home.currency_code,
-      count: ids.length,
-      products,
-    })
-  }
-
-  const { products, count } = await listCompactProducts(
+  const products = await listCompactProducts(
     req.scope,
     home,
-    status === "all" ? filters : { ...filters, status: "published" },
-    { take, skip }
+    status === "all" || status === "available" ? {} : { status: "published" }
   )
+  const { found, sizes } = findProducts(products, q ?? "")
+  const listed = soldOutApart(
+    status === "available" ? found.filter((product) => canSell(product, sizes)) : found,
+    sizes
+  ).flat()
+  const skip = offset ?? 0
 
-  res.json({ currency_code: home.currency_code, count, products })
+  res.json({
+    currency_code: home.currency_code,
+    count: listed.length,
+    products: listed.slice(skip, skip + (limit ?? DEFAULT_LIMIT)),
+  })
 }
 
 /** A new product with its sizes and how many there are of each. */
