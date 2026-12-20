@@ -2,11 +2,15 @@ import { MagnifyingGlass, XMarkMini } from "@medusajs/icons"
 import { Button, Text, clx } from "@medusajs/ui"
 import type { ReactNode } from "react"
 
+import { cleanSize } from "../../../lib/sizes"
 import { useT } from "../../i18n/use-t"
+import type { CompactProduct } from "../../lib/compact"
+import { useScreenful } from "../../lib/use-screenful"
 
 /**
- * Pieces shared by the phone lists (Pedidos, Productos, Inventario): the
- * search field, the filter pills, the placeholder cards and the footer.
+ * Pieces shared by the phone lists (Pedidos, Productos, Inventario) and the
+ * ones products are chosen from: the search field, the filter pills, the
+ * placeholder cards and the footer.
  */
 
 export const SearchField = ({
@@ -32,6 +36,13 @@ export const SearchField = ({
       autoComplete="off"
       value={value}
       onChange={(event) => onChange(event.target.value)}
+      onKeyDown={(event) => {
+        // It looks as it is typed: what "Buscar" is left to do on a phone's
+        // keyboard is to take the keyboard away.
+        if (event.key === "Enter" && window.matchMedia("(pointer: coarse)").matches) {
+          event.currentTarget.blur()
+        }
+      }}
       placeholder={placeholder}
       aria-label={label}
       className="bg-ui-bg-field shadow-borders-base placeholder:text-ui-fg-muted text-ui-fg-base focus-visible:shadow-borders-interactive-with-active h-11 w-full appearance-none rounded-xl pl-10 pr-10 outline-none transition-shadow"
@@ -54,20 +65,89 @@ export const Chip = ({
   on,
   onClick,
   count,
+  dim = false,
   children,
 }: {
   on: boolean
   onClick: () => void
   count?: number | null
+  /** There is nothing behind it. */
+  dim?: boolean
   children: ReactNode
 }) => (
-  <button type="button" className="y2k-chip" aria-pressed={on} onClick={onClick}>
+  <button
+    type="button"
+    className={clx("y2k-chip", dim && "opacity-50")}
+    aria-pressed={on}
+    onClick={onClick}
+  >
     {children}
     {typeof count === "number" && count > 0 && (
       <span className="y2k-chip-count">{count}</span>
     )}
   </button>
 )
+
+/** What sets the sold-out products of a list apart from the rest. */
+export const SoldOutHeading = ({
+  count,
+  sizes = [],
+  className,
+}: {
+  count: number
+  /** The sizes that were asked for, when it is only those that are. */
+  sizes?: readonly string[]
+  className?: string
+}) => {
+  const words = useT().catalog
+
+  return (
+    <Text
+      as="p"
+      size="small"
+      leading="compact"
+      weight="plus"
+      className={clx("text-ui-fg-subtle", className)}
+    >
+      {sizes.length > 0
+        ? words.soldOutIn(sizes.map(cleanSize).join(", "))
+        : words.soldOut}{" "}
+      <span className="text-ui-fg-muted tabular-nums">{count}</span>
+    </Text>
+  )
+}
+
+/** A list of products, with the sold-out ones after the rest. */
+export const SoldOutLast = ({
+  first,
+  soldOut,
+  sizes,
+  card,
+}: {
+  first: CompactProduct[]
+  soldOut: CompactProduct[]
+  /** The sizes asked for, when that is what they are sold out in. */
+  sizes: readonly string[]
+  card: (product: CompactProduct) => ReactNode
+}) => {
+  const limit = useScreenful()
+  const left = limit - first.length
+  const list = (products: CompactProduct[]) => (
+    <ul className="flex flex-col gap-3">{products.map(card)}</ul>
+  )
+
+  return (
+    <>
+      {first.length > 0 && list(first.slice(0, limit))}
+      {soldOut.length > 0 && left > 0 && (
+        <>
+          <SoldOutHeading count={soldOut.length} sizes={sizes} className="px-1 pt-2" />
+          {list(soldOut.slice(0, left))}
+        </>
+      )}
+    </>
+  )
+}
 
 /** A card-shaped placeholder while the first page loads. */
 export const CardSkeleton = ({ lines = 3 }: { lines?: number }) => (

@@ -12,18 +12,16 @@ import type { ChangeProductBody } from "../../validators"
 import { listCompactProducts } from "../queries"
 
 /**
- * One product for the box that edits it on a phone: what the list says of it,
- * and what each size costs without any sale, the price a change replaces.
+ * One product for the box that edits it on a phone and for making another one
+ * like it: what the list says of it, what each size costs without any sale
+ * (the price a change replaces) and where it is filed.
  */
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const { id } = req.params
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const home = await readHomeRegion(req.scope)
 
-  const { products } = home
-    ? await listCompactProducts(req.scope, home, { id }, { take: 1, skip: 0 })
-    : { products: [] }
-  const [product] = products
+  const [product] = home ? await listCompactProducts(req.scope, home, { id }) : []
 
   if (!home || !product) {
     throw new MedusaError(MedusaError.Types.NOT_FOUND, "Ese producto ya no existe.")
@@ -33,14 +31,19 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     entity: "product",
     fields: [
       "id",
+      "collection_id",
+      "categories.id",
+      "tags.id",
+      "tags.value",
       "variants.id",
       "variants.price_set.prices.*",
       "variants.price_set.prices.price_rules.*",
     ],
     filters: { id },
   })
+  const [full] = data as any[]
   const prices = new Map(
-    ((data[0] as unknown as EditableProduct).variants ?? []).map((variant) => [
+    ((full as EditableProduct).variants ?? []).map((variant) => [
       variant.id,
       homePrice(variant.price_set?.prices ?? [], home),
     ])
@@ -50,6 +53,9 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     currency_code: home.currency_code,
     product: {
       ...product,
+      collection_id: full.collection_id ?? null,
+      category_ids: (full.categories ?? []).map((category: any) => category.id),
+      tags: (full.tags ?? []).map((tag: any) => ({ id: tag.id, value: tag.value })),
       variants: product.variants.map((variant) => ({
         ...variant,
         base_price: prices.get(variant.id) ?? null,

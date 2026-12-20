@@ -20,6 +20,9 @@ const product = (
   title: "Hoodie roja",
   thumbnail: null,
   status: "published",
+  categories: [],
+  keywords: "",
+  description: "",
   takes_sizes: true,
   variants: Object.entries(units).map(([title, stocked]) => ({
     id: `var_${title}`,

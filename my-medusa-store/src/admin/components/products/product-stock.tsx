@@ -1,4 +1,6 @@
+import { SquareTwoStack } from "@medusajs/icons"
 import { Button, Container, Heading, Text } from "@medusajs/ui"
+import { Link } from "react-router-dom"
 
 import { useT } from "../../i18n/use-t"
 import { errorMessage } from "../../lib/compact"
@@ -11,7 +13,7 @@ import { StockEditor } from "./stock-editor"
 /**
  * On top of a product's page on a phone: what is changed most days, its
  * price and how many there are, without Medusa's spreadsheets, whose numbers
- * are off the side of the screen.
+ * are off the side of the screen. And the way to the next one of its kind.
  */
 export const ProductStock = ({
   product,
@@ -72,6 +74,14 @@ export const ProductStock = ({
         </div>
       )}
       <StockEditor product={current} currency={currency_code} className="px-6" />
+      <div className="px-6 py-2">
+        <Button variant="transparent" className="text-ui-fg-subtle -mx-3 h-10" asChild>
+          <Link to={`/nuevo-producto?desde=${product.id}`}>
+            <SquareTwoStack />
+            {words.createAlike}
+          </Link>
+        </Button>
+      </div>
     </Container>
   )
 }

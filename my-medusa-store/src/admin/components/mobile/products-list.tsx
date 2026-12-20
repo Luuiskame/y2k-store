@@ -1,25 +1,26 @@
 import { Plus } from "@medusajs/icons"
 import { Badge, Button, Heading, Text, clx } from "@medusajs/ui"
-import { useState } from "react"
+import { memo, useDeferredValue, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 
+import { canSell, findProducts, soldOutApart } from "../../../lib/product-search"
 import { useT } from "../../i18n/use-t"
 import {
   CompactProduct,
   CompactVariant,
   errorMessage,
-  useCompactProducts,
+  useCatalog,
 } from "../../lib/compact"
 import { priceRange, stockLevel, totalAvailable } from "../../lib/products-format"
-import { readStored, useDebounced, writeStored } from "../../lib/use-debounced"
+import { readStored, writeStored } from "../../lib/use-debounced"
 import { Thumb } from "../common/thumb"
 import {
   CardSkeleton,
   Chip,
   EmptyState,
   ErrorState,
-  ListFooter,
   SearchField,
+  SoldOutLast,
 } from "./parts"
 
 type Status = "all" | "published" | "available"
@@ -74,13 +75,13 @@ const SizePill = ({ variant }: { variant: CompactVariant }) => {
   )
 }
 
-const ProductCard = ({
+const ProductCard = memo(function ProductCard({
   product,
   currency,
 }: {
   product: CompactProduct
   currency: string
-}) => {
+}) {
   const words = useT().catalog.products
   const tone = STATUS_TONE[product.status]
   const available = totalAvailable(product)
@@ -130,12 +131,13 @@ const ProductCard = ({
       </div>
     </li>
   )
-}
+})
 
 /**
  * The products page on a phone: a card per product with its photo, price and
  * every size with what is left of it, so "¿tenés en M?" is answered without
- * opening anything. Tapping a card opens Medusa's product page.
+ * opening anything. The sold-out ones go last. Tapping a card opens Medusa's
+ * product page.
  *
  * Rendered by the `product.list.before` widget; the class on its root hides
  * Medusa's own table below it (see theme.css).
@@ -147,13 +149,23 @@ export const MobileProducts = () => {
     readStored(STATUS_KEY, STATUSES, "all")
   )
   const [search, setSearch] = useState("")
-  const q = useDebounced(search.trim(), 350)
+  const q = useDeferredValue(search.trim())
 
-  const query = useCompactProducts({ q, status, pageSize: 15 })
-  const pages = query.data?.pages ?? []
-  const products = pages.flatMap((page) => page.products)
-  const total = pages[0]?.count ?? 0
-  const currency = pages[0]?.currency_code ?? "hnl"
+  const query = useCatalog()
+  const catalog = query.data?.products
+  const currency = query.data?.currency_code ?? "hnl"
+
+  const { found, sizes } = useMemo(() => findProducts(catalog ?? [], q), [catalog, q])
+  const listedAs = (which: Status) =>
+    which === "all"
+      ? found
+      : found.filter((product) =>
+          which === "available"
+            ? canSell(product, sizes)
+            : product.status === "published"
+        )
+  const products = listedAs(status)
+  const [first, soldOut] = soldOutApart(products, sizes)
 
   const choose = (next: Status) => {
     setStatus(next)
@@ -175,29 +187,34 @@ export const MobileProducts = () => {
       <SearchField
         value={search}
         onChange={setSearch}
-        placeholder={t.catalog.searchProduct}
+        placeholder={t.catalog.searchExample}
         label={words.searchLabel}
       />
 
       <div className="y2k-chips" role="group" aria-label={words.filterAria}>
-        <Chip on={status === "all"} onClick={() => choose("all")}>
-          {t.orders.list.all}
-        </Chip>
-        <Chip on={status === "published"} onClick={() => choose("published")}>
-          {words.forSale}
-        </Chip>
-        <Chip on={status === "available"} onClick={() => choose("available")}>
-          {words.available}
-        </Chip>
+        {STATUSES.map((which) => (
+          <Chip
+            key={which}
+            on={status === which}
+            onClick={() => choose(which)}
+            count={listedAs(which).length}
+          >
+            {which === "all"
+              ? t.orders.list.all
+              : which === "published"
+              ? words.forSale
+              : words.available}
+          </Chip>
+        ))}
       </div>
 
-      {query.isLoading ? (
+      {query.isPending ? (
         <div className="flex flex-col gap-3">
           {Array.from({ length: 4 }, (_, i) => (
             <CardSkeleton key={i} />
           ))}
         </div>
-      ) : query.isError && products.length === 0 ? (
+      ) : !catalog ? (
         <ErrorState
           message={errorMessage(query.error, words.loadError)}
           onRetry={() => query.refetch()}
@@ -213,21 +230,14 @@ export const MobileProducts = () => {
           <EmptyState title={words.emptyTitle}>{words.emptyDetail}</EmptyState>
         )
       ) : (
-        <>
-          <ul className="flex flex-col gap-3">
-            {products.map((product) => (
-              <ProductCard key={product.id} product={product} currency={currency} />
-            ))}
-          </ul>
-          <ListFooter
-            shown={products.length}
-            total={total}
-            noun={words.noun}
-            hasMore={!!query.hasNextPage}
-            loading={query.isFetchingNextPage}
-            onMore={() => query.fetchNextPage()}
-          />
-        </>
+        <SoldOutLast
+          first={first}
+          soldOut={soldOut}
+          sizes={sizes}
+          card={(product) => (
+            <ProductCard key={product.id} product={product} currency={currency} />
+          )}
+        />
       )}
     </div>
   )

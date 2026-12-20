@@ -109,6 +109,12 @@
   --y2k-whatsapp: #128c4a;
   --y2k-whatsapp-hover: #0f7a40;
   --y2k-tabbar-height: 60px;
+  --y2k-actionbar-height: 0px;
+}
+
+/* A large button, the room around it and the line on top. */
+body:has(.y2k-actionbar) {
+  --y2k-actionbar-height: 65px;
 }
 
 /* ----------------------------------------------------------------- type -- */
@@ -375,6 +381,30 @@ html[data-y2k-palette]:not([data-y2k-palette="clasico"]) ::selection {
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   border-top: 1px solid var(--border-base);
+}
+
+/* A notice often answers to one of its buttons: it goes above, not over it. */
+body:has(.y2k-actionbar) [data-sonner-toaster] {
+  --offset-bottom: calc(var(--y2k-actionbar-height) + 16px) !important;
+}
+
+/*
+ * A dialog to choose from a list (components/common/sheet.tsx). On a phone it
+ * is the whole screen, and its close button is made for a thumb.
+ */
+@media (max-width: 767px) {
+  [role="dialog"].y2k-sheet {
+    inset: 0;
+    border: 0;
+    border-radius: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .y2k-sheet > :first-child button {
+    width: 40px;
+    height: 40px;
+    margin-left: -8px;
+  }
 }
 
 /*
@@ -755,8 +785,8 @@ html[data-y2k-font="terminal"] .y2k-motto::after {
 
   /* Toasts sit above the bar instead of under it. */
   html.y2k-tabbar-on [data-sonner-toaster] {
-    --offset-bottom: calc(var(--y2k-tabbar-height) + 16px + env(safe-area-inset-bottom, 0px)) !important;
-    --mobile-offset-bottom: calc(var(--y2k-tabbar-height) + 12px + env(safe-area-inset-bottom, 0px)) !important;
+    --offset-bottom: calc(var(--y2k-tabbar-height) + var(--y2k-actionbar-height) + 16px + env(safe-area-inset-bottom, 0px)) !important;
+    --mobile-offset-bottom: calc(var(--y2k-tabbar-height) + var(--y2k-actionbar-height) + 12px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
 

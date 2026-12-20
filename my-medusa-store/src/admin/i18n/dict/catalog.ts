@@ -4,8 +4,13 @@ import type { Words } from "./words"
 
 export const catalogEs = {
   searchProduct: "Buscar producto",
+  /** What the search takes, in its field while it is empty. */
+  searchExample: "Nombre, color o talla",
   oneSize: "Único",
   noPrice: "Sin precio",
+  /** Over the products a list leaves for the end. */
+  soldOut: "Agotados",
+  soldOutIn: (sizes: string) => `Agotados en ${sizes}`,
 
   products: {
     title: "Productos",
@@ -25,7 +30,11 @@ export const catalogEs = {
     emptyDetail: "Creá el primero con el botón de arriba.",
     noneAvailable: "Nada disponible",
     noneAvailableDetail: "Ningún producto tiene unidades para vender.",
-    noun: (count: number) => (count === 1 ? "producto" : "productos"),
+    /** On a computer, over Medusa's own table. */
+    top: {
+      question: "¿Un producto nuevo?",
+      hint: "Fotos, precio y unidades de cada talla en una sola pantalla, o copiado de uno parecido.",
+    },
   },
 
   inventory: {
@@ -39,10 +48,8 @@ export const catalogEs = {
     emptyLow: "Nada por acabarse",
     emptyOut: "Nada agotado",
     emptyAll: "Todavía no hay productos",
-    amongLoaded: "Entre los productos cargados. Tocá «Cargar más» para revisar el resto.",
     noneAtOrUnder: (units: number) => `Ninguna talla tiene ${units} o menos unidades.`,
     noneAtZero: "Ninguna talla tiene cero unidades.",
-    noun: (count: number) => (count === 1 ? "producto revisado" : "productos revisados"),
   },
 
   /** The units, sizes and price of a product, wherever they are changed. */
@@ -78,15 +85,27 @@ export const catalogEs = {
     save: (changes: number) =>
       `Guardar ${changes === 1 ? "cambio" : `${changes} cambios`}`,
     loadError: "No se pudo cargar el stock.",
+    createAlike: "Crear uno parecido",
   },
 
   newProduct: {
     title: "Nuevo producto",
-    intro: "Las fotos, el precio y cuántas hay de cada talla.",
     clear: "Vaciar",
     clearAsk: "¿Vaciar el formulario?",
     clearDetail: "Se quitan las fotos y todo lo que escribiste.",
     cancel: "Cancelar",
+    copy: {
+      button: "Copiar de uno parecido",
+      hint: "Trae el nombre, el precio, las tallas y dónde va. Cambiás solo lo distinto.",
+      title: "Copiar de…",
+      done: (product: string) => `Copiado de ${product}`,
+      next: "Cambiale el nombre y poné las fotos y las unidades.",
+      ask: "¿Reemplazar lo que llevás?",
+      askDetail: (product: string) =>
+        `Lo que escribiste se cambia por lo de ${product}. Las fotos se quedan.`,
+      replace: "Reemplazar",
+      failed: "No se pudo copiar el producto.",
+    },
     photos: {
       title: "Fotos",
       hint: "La primera es la portada. Tocá otra para ponerla de portada.",
@@ -109,7 +128,11 @@ export const catalogEs = {
     sizes: "Tallas y unidades",
     sizesHint: "Tocá las tallas que tenés.",
     units: (count: number) => `${count} ${count === 1 ? "unidad" : "unidades"} en total`,
+    where: "Dónde va en la tienda",
+    category: "Categoría",
+    categoryHint: "Sin categoría no sale en esas páginas de la tienda.",
     collection: "Colección",
+    noCollection: "Sin colección",
     tags: "Etiquetas",
     moreOptions: "¿Necesitás algo más?",
     fullForm: "Usar el formulario completo",
@@ -121,17 +144,23 @@ export const catalogEs = {
     errors: {
       noPhotos: "Agregá al menos una foto, o guardalo como borrador.",
       noTitle: "Falta el nombre.",
+      nameTaken:
+        "Ya hay un producto con ese nombre. Agregale algo que lo distinga, como el color.",
       noPrice: "Falta el precio.",
       badPrice: "Ese precio no se entiende. Escribilo así: 750",
       noSizes: "Elegí al menos una talla.",
+      noUnits: "Poné cuántas hay de alguna talla, o guardalo como borrador.",
     },
   },
 }
 
 export const catalogEn: Words<typeof catalogEs> = {
   searchProduct: "Search product",
+  searchExample: "Name, color or size",
   oneSize: "One size",
   noPrice: "No price",
+  soldOut: "Sold out",
+  soldOutIn: (sizes) => `Sold out in ${sizes}`,
 
   products: {
     title: "Products",
@@ -148,7 +177,10 @@ export const catalogEn: Words<typeof catalogEs> = {
     emptyDetail: "Create the first one with the button above.",
     noneAvailable: "Nothing available",
     noneAvailableDetail: "No product has units left to sell.",
-    noun: (count) => (count === 1 ? "product" : "products"),
+    top: {
+      question: "A new product?",
+      hint: "Photos, price and the units of each size on one screen, or copied from a similar one.",
+    },
   },
 
   inventory: {
@@ -162,10 +194,8 @@ export const catalogEn: Words<typeof catalogEs> = {
     emptyLow: "Nothing running low",
     emptyOut: "Nothing sold out",
     emptyAll: "No products yet",
-    amongLoaded: "Among the products loaded. Tap “Load more” to check the rest.",
     noneAtOrUnder: (units) => `No size has ${units} units or fewer.`,
     noneAtZero: "No size has zero units.",
-    noun: (count) => (count === 1 ? "product checked" : "products checked"),
   },
 
   stock: {
@@ -199,15 +229,27 @@ export const catalogEn: Words<typeof catalogEs> = {
     undo: "Undo",
     save: (changes) => `Save ${changes === 1 ? "change" : `${changes} changes`}`,
     loadError: "Could not load the stock.",
+    createAlike: "Create a similar one",
   },
 
   newProduct: {
     title: "New product",
-    intro: "Its photos, its price and how many there are of each size.",
     clear: "Clear",
     clearAsk: "Clear the form?",
     clearDetail: "The photos and everything you typed will be gone.",
     cancel: "Cancel",
+    copy: {
+      button: "Copy from a similar one",
+      hint: "Brings its name, price, sizes and where it goes. You only change what is different.",
+      title: "Copy from…",
+      done: (product) => `Copied from ${product}`,
+      next: "Change its name and add the photos and the units.",
+      ask: "Replace what you have?",
+      askDetail: (product) =>
+        `What you typed is replaced with what ${product} has. The photos stay.`,
+      replace: "Replace",
+      failed: "Could not copy the product.",
+    },
     photos: {
       title: "Photos",
       hint: "The first one is the cover. Tap another to make it the cover.",
@@ -230,7 +272,11 @@ export const catalogEn: Words<typeof catalogEs> = {
     sizes: "Sizes and units",
     sizesHint: "Tap the sizes you have.",
     units: (count) => `${count} ${count === 1 ? "unit" : "units"} in total`,
+    where: "Where it goes in the store",
+    category: "Category",
+    categoryHint: "Without a category it is not on those pages of the store.",
     collection: "Collection",
+    noCollection: "No collection",
     tags: "Tags",
     moreOptions: "Need anything else?",
     fullForm: "Use the full form",
@@ -242,9 +288,12 @@ export const catalogEn: Words<typeof catalogEs> = {
     errors: {
       noPhotos: "Add at least one photo, or save it as a draft.",
       noTitle: "The name is missing.",
+      nameTaken:
+        "There is already a product with that name. Add something that tells it apart, like its color.",
       noPrice: "The price is missing.",
       badPrice: "That price can’t be read. Write it like this: 750",
       noSizes: "Choose at least one size.",
+      noUnits: "Say how many there are of a size, or save it as a draft.",
     },
   },
 }

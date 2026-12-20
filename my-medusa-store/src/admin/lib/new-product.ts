@@ -1,10 +1,11 @@
 import { tr } from "../i18n/tr"
-import { parsePrice } from "./price"
-import type { SizeUnits } from "./product-edits"
+import { parsePrice, priceText } from "./price"
+import { EditableProduct, SizeUnits, basePrice } from "./product-edits"
 
 /**
- * The "Nuevo producto" form: its state, what it needs before it is sent, and
- * how it is kept while it is being filled. Pure.
+ * The "Nuevo producto" form: its state, what it needs before it is sent, how
+ * it starts from another product, and how it is kept while it is being
+ * filled. Pure.
  */
 
 export type ProductForm = {
@@ -16,6 +17,7 @@ export type ProductForm = {
   /** Addresses of the photos already uploaded; the first is the cover. */
   photos: string[]
   collection_id: string | null
+  category_ids: string[]
   tag_ids: string[]
 }
 
@@ -26,6 +28,7 @@ export const EMPTY_PRODUCT: ProductForm = {
   sizes: [],
   photos: [],
   collection_id: null,
+  category_ids: [],
   tag_ids: [],
 }
 
@@ -39,6 +42,7 @@ export type NewProductInput = {
   sizes: SizeUnits[]
   photos: string[]
   collection_id: string | null
+  category_ids: string[]
   tag_ids: string[]
   status: ProductStatus
 }
@@ -48,10 +52,15 @@ export type ProductFormError = {
   message: string
 }
 
-/** What is missing, from top to bottom; a draft can wait for its photos. */
+/**
+ * What is missing, from top to bottom; a draft can wait for its photos and
+ * for somebody to count it.
+ */
 export const validateProduct = (
   form: ProductForm,
-  status: ProductStatus
+  status: ProductStatus,
+  /** Whether the store has a product called the same. */
+  nameTaken = false
 ): ProductFormError[] => {
   const errors: ProductFormError[] = []
   const words = tr().catalog.newProduct.errors
@@ -61,6 +70,8 @@ export const validateProduct = (
   }
   if (!form.title.trim()) {
     errors.push({ field: "title", message: words.noTitle })
+  } else if (nameTaken) {
+    errors.push({ field: "title", message: words.nameTaken })
   }
   if (parsePrice(form.price) === null) {
     errors.push({
@@ -70,6 +81,8 @@ export const validateProduct = (
   }
   if (form.sizes.length === 0) {
     errors.push({ field: "sizes", message: words.noSizes })
+  } else if (status === "published" && form.sizes.every(({ units }) => units === 0)) {
+    errors.push({ field: "sizes", message: words.noUnits })
   }
   return errors
 }
@@ -85,9 +98,40 @@ export const toProductInput = (
   sizes: form.sizes,
   photos: form.photos,
   collection_id: form.collection_id,
+  category_ids: form.category_ids,
   tag_ids: form.tag_ids,
   status,
 })
+
+/** A product with where it is filed, as `GET /admin/compact/products/:id` gives it. */
+export type FiledProduct = EditableProduct & {
+  collection_id: string | null
+  category_ids: string[]
+  tags: { id: string; value: string }[]
+}
+
+/** The store's badge (`isBestSeller` in its lib/util/product-tags.ts). */
+const isBestSeller = (tag: string): boolean => /^best\s*sellers?$/i.test(tag.trim())
+
+/**
+ * The form of a garment like another one: what two of a kind have in common.
+ * Not its photos; the sizes with no units, because those are counted; and not
+ * that it sells the most, which a new one has yet to do.
+ */
+export const likeProduct = (product: FiledProduct): Omit<ProductForm, "photos"> => {
+  const price = basePrice(product)
+  return {
+    title: product.title,
+    price: price === null ? "" : priceText(price),
+    description: product.description,
+    sizes: product.takes_sizes
+      ? product.variants.map(({ title }) => ({ size: title, units: 0 }))
+      : [],
+    collection_id: product.collection_id,
+    category_ids: product.category_ids,
+    tag_ids: product.tags.filter(({ value }) => !isBestSeller(value)).map(({ id }) => id),
+  }
+}
 
 export const isBlankProduct = (form: ProductForm): boolean =>
   !form.title.trim() &&
@@ -96,6 +140,7 @@ export const isBlankProduct = (form: ProductForm): boolean =>
   form.sizes.length === 0 &&
   form.photos.length === 0 &&
   !form.collection_id &&
+  form.category_ids.length === 0 &&
   form.tag_ids.length === 0
 
 const texts = (value: unknown): string[] =>
@@ -120,6 +165,7 @@ export const parseProductDraft = (raw: string | null | undefined): ProductForm |
       ),
       photos: texts(value.photos),
       collection_id: text(value.collection_id) || null,
+      category_ids: texts(value.category_ids),
       tag_ids: texts(value.tag_ids),
     }
   } catch {

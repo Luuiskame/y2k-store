@@ -1,31 +1,9 @@
 import { Minus, Plus } from "@medusajs/icons"
 import { clx } from "@medusajs/ui"
-import type { ReactNode } from "react"
 
 import { useT } from "../../i18n/use-t"
 import { MAX_UNITS } from "../../lib/product-edits"
-
-const Step = ({
-  label,
-  disabled,
-  onClick,
-  children,
-}: {
-  label: string
-  disabled: boolean
-  onClick: () => void
-  children: ReactNode
-}) => (
-  <button
-    type="button"
-    onClick={onClick}
-    disabled={disabled}
-    aria-label={label}
-    className="shadow-borders-base bg-ui-bg-field hover:bg-ui-bg-field-hover text-ui-fg-subtle disabled:text-ui-fg-disabled focus-visible:shadow-borders-interactive-with-focus flex h-10 w-10 items-center justify-center rounded-lg outline-none"
-  >
-    {children}
-  </button>
-)
+import { StepButton } from "../common/step-button"
 
 /** How many there are of a size: a minus and a plus for the thumb, or typed. */
 export const UnitsField = ({
@@ -51,13 +29,13 @@ export const UnitsField = ({
 
   return (
     <div className="flex shrink-0 items-center gap-1">
-      <Step
+      <StepButton
         label={words.oneLess(size)}
         disabled={disabled || value <= min}
         onClick={() => set(value - 1)}
       >
         <Minus />
-      </Step>
+      </StepButton>
       <input
         type="number"
         inputMode="numeric"
@@ -75,13 +53,13 @@ export const UnitsField = ({
           changed ? "text-[color:var(--y2k-accent)] font-semibold" : "text-ui-fg-base"
         )}
       />
-      <Step
+      <StepButton
         label={words.oneMore(size)}
         disabled={disabled || value >= MAX_UNITS}
         onClick={() => set(value + 1)}
       >
         <Plus />
-      </Step>
+      </StepButton>
     </div>
   )
 }

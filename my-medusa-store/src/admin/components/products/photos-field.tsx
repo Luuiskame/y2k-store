@@ -118,7 +118,7 @@ export const PhotosField = ({
         <li className={empty ? undefined : "aspect-[3/4]"}>
           <label
             className={clx(
-              "border-ui-border-strong text-ui-fg-subtle hover:bg-ui-bg-base-hover flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed px-2 text-center transition-colors",
+              "border-ui-border-strong text-ui-fg-subtle hover:bg-ui-bg-base-hover relative flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed px-2 text-center transition-colors",
               "focus-within:shadow-borders-interactive-with-focus",
               empty ? "h-32" : "h-full"
             )}

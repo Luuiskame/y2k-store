@@ -1,5 +1,6 @@
 import { z } from "@medusajs/framework/zod"
 
+import { MAX_PRODUCTS } from "../../../lib/product-search"
 import { MAX_SIZE_LENGTH, hasRepeatedSize } from "../../../lib/sizes"
 
 /** Queries and bodies of `/admin/compact/*` (see `src/lib/compact.ts`). */
@@ -27,7 +28,7 @@ export const CompactProductsQuerySchema = z.object({
    * sale or not; "all": everything.
    */
   status: z.enum(["published", "available", "all"]).optional(),
-  limit: queryInt(1, 50),
+  limit: queryInt(1, MAX_PRODUCTS),
   offset: queryInt(0, 100000),
 })
 
@@ -56,6 +57,7 @@ export const NewProductSchema = z
     sizes: sizes.refine((list) => list.length > 0, { message: "Falta al menos una talla." }),
     photos: z.array(z.string().url().max(2048)).max(20),
     collection_id: id.nullish(),
+    category_ids: z.array(id).max(10).optional(),
     tag_ids: z.array(id).max(30).optional(),
     status: z.enum(["published", "draft"]),
   })
