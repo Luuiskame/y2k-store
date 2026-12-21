@@ -7,6 +7,7 @@ import { catalogEn, catalogEs } from "./dict/catalog"
 import { larpEn, larpEs } from "./dict/larp"
 import { manualOrderEn, manualOrderEs } from "./dict/manual-order"
 import { ordersEn, ordersEs } from "./dict/orders"
+import { shippingEn, shippingEs } from "./dict/shipping"
 import type { Words } from "./dict/words"
 
 /**
@@ -36,6 +37,7 @@ const es = {
   larp: larpEs,
   manualOrder: manualOrderEs,
   orders: ordersEs,
+  shipping: shippingEs,
 }
 
 export type Dict = Words<typeof es>
@@ -49,6 +51,7 @@ const en: Dict = {
   larp: larpEn,
   manualOrder: manualOrderEn,
   orders: ordersEn,
+  shipping: shippingEn,
 }
 
 export const DICTS: Record<Lang, Dict> = { es, en }

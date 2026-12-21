@@ -12,6 +12,14 @@ export const STORE_NAME = "Y2K Fit"
 /** The store's handle on Instagram, TikTok and Facebook. */
 export const STORE_HANDLE = "@y2kfithn"
 
+/**
+ * The sender on the printed shipping guide: the store's WhatsApp, as the
+ * storefront has it (my-medusa-store-storefront/src/lib/config/brand.ts,
+ * `whatsappNumber`), and its address on the web. Change them together.
+ */
+export const STORE_PHONE = "8746-6059"
+export const STORE_WEB = "y2kfithn.com"
+
 export type Tone = "green" | "orange" | "red" | "blue" | "grey" | "purple"
 
 type Label = { label: string; tone: Tone }

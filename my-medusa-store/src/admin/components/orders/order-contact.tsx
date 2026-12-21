@@ -20,6 +20,7 @@ import { cheer } from "../../lib/cheer"
 import { sdk } from "../../lib/client"
 import { COMPACT_ORDERS_KEY, errorMessage } from "../../lib/compact"
 import { STORE_NAME } from "../../lib/orders-format"
+import { ShippingOrder, standingPayment } from "../../lib/shipping"
 import {
   MESSAGE_TEMPLATES,
   MessageOrder,
@@ -32,21 +33,6 @@ type ContraEntrega = {
   surcharge_rate?: number
   surcharge?: number
   collect_total?: number
-}
-
-type Payment = {
-  id: string
-  provider_id?: string
-  amount?: number
-  captured_at?: string | null
-  canceled_at?: string | null
-}
-
-const standingPayment = (order: AdminOrder): Payment | undefined => {
-  const payments = (order.payment_collections ?? []).flatMap(
-    (collection) => (collection.payments ?? []) as unknown as Payment[]
-  )
-  return payments.find((payment) => !payment.canceled_at) ?? payments[0]
 }
 
 const TO_SHIP = ["not_fulfilled", "partially_fulfilled"]
@@ -82,7 +68,7 @@ export const OrderContact = ({ order }: { order: AdminOrder }) => {
   const currency = order.currency_code
   const money = (amount: number) => formatMoney(amount, currency)
 
-  const payment = standingPayment(order)
+  const payment = standingPayment(order as unknown as ShippingOrder)
   const isContraEntrega = !!payment?.provider_id?.startsWith("pp_contra-entrega")
   // A transfer registered from the admin: the receipt comes over WhatsApp,
   // not through the storefront's upload, so it is confirmed from here.
