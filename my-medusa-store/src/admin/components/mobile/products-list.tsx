@@ -29,14 +29,18 @@ const STATUS_KEY = "y2k-products-status"
 const STATUSES: readonly Status[] = ["all", "published", "available"]
 
 /** Products that are not on sale say why; the words are in the dictionary. */
-const STATUS_TONE: Record<string, "grey" | "orange" | "red"> = {
+export const STATUS_TONE: Record<string, "grey" | "orange" | "red"> = {
   draft: "grey",
   proposed: "orange",
   rejected: "red",
 }
 
 /** A size and how many are left: the answer to "¿tenés en M?". */
-const SizePill = ({ variant }: { variant: CompactVariant }) => {
+export const SizePill = ({
+  variant,
+}: {
+  variant: Pick<CompactVariant, "title" | "available">
+}) => {
   const t = useT()
   const level = stockLevel(variant.available)
   const out = level === "out"

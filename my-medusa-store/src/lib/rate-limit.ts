@@ -594,6 +594,18 @@ export const ADMIN_LIMIT: GlobalLimit = {
   external: 300,
 }
 
+/**
+ * `/data`: the store's data for whoever has a key. Counted by address ahead of
+ * looking at the key, so trying keys is limited too, and by key afterwards.
+ */
+export const DATA_LIMIT: GlobalLimit = {
+  internal: 120,
+  internalShared: 120,
+  external: 120,
+}
+
+export const DATA_KEY_LIMIT = 60
+
 export const limitFor = (
   limit: GlobalLimit,
   identity: ClientIdentity

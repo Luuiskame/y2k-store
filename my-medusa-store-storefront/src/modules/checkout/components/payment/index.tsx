@@ -1,6 +1,7 @@
 "use client"
 
 import { RadioGroup } from "@headlessui/react"
+import { trackVisitorEvent } from "@lib/analytics/visitor-events"
 import { whatsappLink } from "@lib/config/brand"
 import { isStripeLike, paymentInfoMap } from "@lib/constants"
 import { initiatePaymentSession } from "@lib/data/cart"
@@ -45,6 +46,7 @@ const Payment = ({
   const setPaymentMethod = async (method: string) => {
     setError(null)
     setSelectedPaymentMethod(method)
+    trackVisitorEvent("payment_method", { detail: method })
     if (isStripeLike(method)) {
       await initiatePaymentSession(cart, {
         provider_id: method,
@@ -218,6 +220,7 @@ const Payment = ({
               target="_blank"
               rel="noopener noreferrer"
               data-testid="contra-entrega-whatsapp-button"
+              data-track="contra-entrega"
               className="inline-flex w-full items-center justify-center gap-x-2 rounded-large px-4 py-3 text-base font-medium text-brand-void-black transition-opacity hover:opacity-90"
               style={{ backgroundColor: "#25D366" }}
             >

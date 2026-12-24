@@ -1,6 +1,7 @@
 import {
   classifyDevice,
   classifySource,
+  handleOf,
   isBot,
   normalizeCity,
   normalizeCountry,
@@ -31,6 +32,13 @@ describe("normalizePage", () => {
       handle: "camiseta-cruz",
     })
     expect(normalizePage("/hn/checkout?step=payment").path).toBe("/checkout")
+  })
+
+  it("keeps the product of a page in its path", () => {
+    for (const path of ["/hn/products/camiseta-cruz?talla=m", "/hn/store", "/hn", "/nope!"]) {
+      const page = normalizePage(path)
+      expect(handleOf(page.path)).toBe(page.handle)
+    }
   })
 
   it("masks order ids and transfer tokens", () => {

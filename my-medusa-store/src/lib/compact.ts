@@ -13,16 +13,16 @@ import { singleStock, sizeOptionOf } from "./product-editor"
  * Pure: the routes do the reading.
  */
 
-const num = (value: unknown): number => {
+export const num = (value: unknown): number => {
   if (value && typeof value === "object" && "value" in (value as object)) {
     return Number((value as { value: unknown }).value) || 0
   }
   return Number(value) || 0
 }
 
-const money = (value: unknown): number => Math.round(num(value) * 100) / 100
+export const money = (value: unknown): number => Math.round(num(value) * 100) / 100
 
-const iso = (value: unknown): string =>
+export const iso = (value: unknown): string =>
   value instanceof Date ? value.toISOString() : String(value ?? "")
 
 /* ------------------------------------------------------------------ orders */

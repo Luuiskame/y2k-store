@@ -4,12 +4,13 @@ import { ReactNode, useState } from "react"
 import { Link } from "react-router-dom"
 
 import { useT } from "../../i18n/use-t"
-import type { SalesResponse, TrafficResponse } from "../../lib/analytics"
+import type { InsightsResponse, SalesResponse, TrafficResponse } from "../../lib/analytics"
 import {
   changeOf,
   countryName,
   deviceLabel,
   flagOf,
+  formatDay,
   formatMoney,
   formatNumber,
   formatPercent,
@@ -18,12 +19,13 @@ import {
   ratioOf,
   sourceLabel,
 } from "../../lib/analytics-format"
+import { useSavedStatus } from "../../lib/store-data"
 import { BarItem, BarList, ProductThumb } from "./bar-list"
 import { ErrorNote, Loading, Section } from "./section"
 import { StatGrid, StatTile } from "./stat-tile"
 import { TrendChart, TrendTable } from "./trend-chart"
 
-type Query<T> = {
+export type Query<T> = {
   data?: T
   error: unknown
   isLoading: boolean
@@ -31,7 +33,7 @@ type Query<T> = {
 }
 
 /** Loading, error or content, the same way in every card. */
-const Body = <T,>({
+export const Body = <T,>({
   query,
   children,
 }: {
@@ -47,7 +49,7 @@ const Body = <T,>({
   return <>{children(query.data)}</>
 }
 
-const shareOf = (part: number, whole: number) => {
+export const shareOf = (part: number, whole: number) => {
   const ratio = ratioOf(part, whole)
   return ratio === null ? undefined : formatPercent(ratio)
 }
@@ -361,8 +363,24 @@ export const Behavior = ({ traffic }: { traffic: Query<TrafficResponse> }) => {
   )
 }
 
-export const Sources = ({ traffic }: { traffic: Query<TrafficResponse> }) => {
+/** The orders no visit can be tied to: typed in from a chat, or older. */
+const NO_TRACE = "sin_rastro"
+
+/**
+ * Where the visits came from and what each place sold. The second half comes
+ * in its own request: without it, the visits are still there.
+ */
+export const Sources = ({
+  traffic,
+  insights,
+}: {
+  traffic: Query<TrafficResponse>
+  insights: Query<InsightsResponse>
+}) => {
   const t = useT()
+  const { currency = "hnl", sources: selling } = insights.data ?? {}
+  const soldBy = new Map((selling ?? []).map((source) => [source.source, source]))
+  const untraced = soldBy.get(NO_TRACE)
 
   return (
   <Section
@@ -371,18 +389,48 @@ export const Sources = ({ traffic }: { traffic: Query<TrafficResponse> }) => {
     dimmed={traffic.isPlaceholderData}
   >
     <Body query={traffic}>
-      {({ sources, totals }) => (
-        <BarList
-          empty={t.analytics.noVisits}
-          items={sources.map((source) => ({
-            key: source.key,
-            label: sourceLabel(source.key),
-            value: source.count,
-            display: formatNumber(source.count),
-            detail: shareOf(source.count, totals.sessions),
-          }))}
-        />
-      )}
+      {({ sources, totals }) => {
+        // One can sell without a visit in the period: they came before it.
+        const others = [...soldBy.keys()].filter(
+          (name) => name !== NO_TRACE && !sources.some(({ key }) => key === name)
+        )
+        return (
+          <div className="flex flex-col gap-y-4">
+            <BarList
+              empty={t.analytics.noVisits}
+              items={[
+                ...sources,
+                ...others.map((key) => ({ key, count: 0 })),
+              ].map(({ key, count }) => {
+                const sold = soldBy.get(key)
+                return {
+                  key,
+                  label: sourceLabel(key),
+                  value: count,
+                  display: formatNumber(count),
+                  detail: shareOf(count, totals.sessions),
+                  note: sold?.orders
+                    ? t.analytics.sources.sold(
+                        sold.orders,
+                        formatNumber(sold.orders),
+                        formatMoney(sold.sales, currency)
+                      )
+                    : undefined,
+                }
+              })}
+            />
+            {untraced && untraced.orders > 0 && (
+              <Text size="xsmall" leading="compact" className="text-ui-fg-subtle">
+                {t.analytics.sources.untraced(
+                  untraced.orders,
+                  formatNumber(untraced.orders),
+                  formatMoney(untraced.sales, currency)
+                )}
+              </Text>
+            )}
+          </div>
+        )
+      }}
     </Body>
   </Section>
   )
@@ -390,7 +438,7 @@ export const Sources = ({ traffic }: { traffic: Query<TrafficResponse> }) => {
 
 /* ------------------------------------------------------------------------ */
 
-const productLink = (id: string | null | undefined, label: ReactNode) =>
+export const productLink = (id: string | null | undefined, label: ReactNode) =>
   id ? (
     <Link to={`/products/${id}`} className="hover:underline">
       {label}
@@ -598,6 +646,7 @@ export const Notes = ({ storefrontUrl }: { storefrontUrl: string | null }) => {
   const t = useT()
   const words = t.analytics.notes
   const optOut = storefrontUrl ? `${storefrontUrl.replace(/\/$/, "")}/?notrack=1` : null
+  const saved = useSavedStatus().data
 
   return (
     <Container className="flex flex-col gap-y-2 px-6 py-4">
@@ -622,6 +671,12 @@ export const Notes = ({ storefrontUrl }: { storefrontUrl: string | null }) => {
       </Text>
       <Text size="small" leading="compact" className="text-ui-fg-subtle">
         {words.privacy}
+      </Text>
+      <Text size="small" leading="compact" className="text-ui-fg-subtle">
+        {saved && (saved.days.to ? words.saved(formatDay(saved.days.to)) : words.notSaved)}{" "}
+        <Link to="/settings/datos" className="text-ui-fg-interactive hover:underline">
+          {words.access}
+        </Link>
       </Text>
     </Container>
   )

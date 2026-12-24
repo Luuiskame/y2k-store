@@ -1,10 +1,12 @@
-import { Plus } from "@medusajs/icons"
+import { Plus, TriangleRightMini } from "@medusajs/icons"
 import { Button, Heading, Text } from "@medusajs/ui"
 import { memo, useDeferredValue, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 
+import { valueOf } from "../../../lib/inventory-value"
 import { findProducts, isOfSize, isSoldOut } from "../../../lib/product-search"
 import { useT } from "../../i18n/use-t"
+import { formatMoney, formatNumber } from "../../lib/analytics-format"
 import {
   CompactProduct,
   CompactVariant,
@@ -96,6 +98,37 @@ const ProductCard = memo(function ProductCard({
   )
 })
 
+/** How much there is and what it is worth, on the way to where it is split up. */
+const ValueRow = ({
+  products,
+  currency,
+}: {
+  products: CompactProduct[]
+  currency: string
+}) => {
+  const { inventory } = useT().storeData
+  const variants = products.flatMap((product) => product.variants)
+  const units = variants.reduce((sum, { available }) => sum + (available ?? 0), 0)
+  const value = variants.reduce((sum, variant) => sum + valueOf(variant), 0)
+
+  return (
+    <Link
+      to="/valor-inventario"
+      className="y2k-tap bg-ui-bg-base shadow-elevation-card-rest focus-visible:shadow-borders-interactive-with-focus flex min-h-12 items-center gap-3 rounded-xl px-4 py-2.5 outline-none"
+    >
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <Text as="span" size="small" leading="compact" weight="plus">
+          {inventory.title}
+        </Text>
+        <Text as="span" size="small" leading="compact" className="text-ui-fg-subtle">
+          {inventory.link.total(units, formatNumber(units), formatMoney(value, currency))}
+        </Text>
+      </span>
+      <TriangleRightMini className="text-ui-fg-muted shrink-0" />
+    </Link>
+  )
+}
+
 /**
  * The inventory page on a phone: stock by product and size, with a minus and
  * a plus on each. Medusa's own list is one row per inventory item, named
@@ -143,6 +176,10 @@ export const MobileInventory = () => {
           </Link>
         </Button>
       </div>
+
+      {products && products.length > 0 && (
+        <ValueRow products={products} currency={query.data?.currency_code ?? "hnl"} />
+      )}
 
       <SearchField
         value={search}

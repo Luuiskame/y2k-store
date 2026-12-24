@@ -36,7 +36,7 @@ import {
  * The order's total from its summary at the current version. A canceled or
  * edited order gets a new version with a new summary; the old ones stay.
  */
-const SUMMARY_JOIN = `
+export const SUMMARY_JOIN = `
   left join lateral (
     select s.totals
     from order_summary s
@@ -54,7 +54,7 @@ const SUMMARY_JOIN = `
  * the summary says nothing was paid. The capture rows are right for every
  * payment method.
  */
-const PAYMENTS_JOIN = `
+export const PAYMENTS_JOIN = `
   left join lateral (
     select
       (array_agg(p.provider_id order by p.canceled_at desc nulls first, p.created_at desc))[1] as provider_id,
@@ -66,9 +66,9 @@ const PAYMENTS_JOIN = `
     where opc.order_id = o.id and opc.deleted_at is null
   ) paid on true`
 
-const ORDER_TOTAL = `coalesce((summary.totals ->> 'current_order_total')::numeric, 0)`
+export const ORDER_TOTAL = `coalesce((summary.totals ->> 'current_order_total')::numeric, 0)`
 
-const COLLECTED = `coalesce(paid.captured, 0) - coalesce(paid.refunded, 0)`
+export const COLLECTED = `coalesce(paid.captured, 0) - coalesce(paid.refunded, 0)`
 
 /**
  * The customer behind an order is the phone on its shipping address, last
@@ -79,7 +79,7 @@ const COLLECTED = `coalesce(paid.captured, 0) - coalesce(paid.refunded, 0)`
 const phoneKey = (column: string) =>
   `nullif(right(regexp_replace(coalesce(${column}, ''), '[^0-9]', '', 'g'), 8), '')`
 
-const IS_SALE = `
+export const IS_SALE = `
   o.deleted_at is null
   and o.is_draft_order = false
   and o.status not in ('canceled', 'draft')`

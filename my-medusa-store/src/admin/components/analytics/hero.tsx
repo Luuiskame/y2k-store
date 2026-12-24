@@ -104,7 +104,8 @@ export const LivePill = ({ active }: { active: number | undefined }) => {
   )
 }
 
-const Mini = ({
+/** One of the figures under a headline one. */
+export const Mini = ({
   label,
   value,
   change,

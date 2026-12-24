@@ -7,6 +7,7 @@ import {
   validateAndTransformBody,
   validateAndTransformQuery,
 } from "@medusajs/framework/http"
+import { Modules } from "@medusajs/framework/utils"
 import multer from "multer"
 
 import { adminLangOf, englishBody } from "../lib/admin-lang"
@@ -27,6 +28,9 @@ import {
   StoreCartsQuerySchema,
 } from "./admin/manual-orders/validators"
 import { PushSubscriptionSchema } from "./admin/push/validators"
+import { DownloadSchema, NewDataKeySchema } from "./admin/store-data/validators"
+import { letIn } from "./data/access"
+import { DataQuerySchema } from "./data/validators"
 import { AnalyticsEventSchema } from "./store/analytics/events/validators"
 import {
   ACCEPTED_MIME_TYPES,
@@ -45,6 +49,8 @@ import {
   AUTH_IDENTIFIER_LIMIT,
   AUTH_IDENTIFIER_WINDOW_SECONDS,
   AUTH_LIMIT,
+  DATA_KEY_LIMIT,
+  DATA_LIMIT,
   GLOBAL_WINDOW_SECONDS,
   GlobalLimit,
   STORE_LIMIT,
@@ -54,6 +60,8 @@ import {
   identifyClient,
   limitFor,
 } from "../lib/rate-limit"
+import { findKey, keyFrom, noteUse } from "../lib/store-data/keys"
+import { STORE_STATS_MODULE } from "../modules/store-stats"
 
 if (!process.env.STOREFRONT_SHARED_SECRET) {
   // Not fatal by design (see `isInternalRequest`): the shop keeps serving, its
@@ -217,6 +225,54 @@ const authIdentifierRateLimit = async (
 }
 
 /**
+ * `/data` is the store's data for whoever has a key from "Ajustes → Acceso a
+ * los datos". It is none of Medusa's own namespaces, so nothing protects it
+ * but this: no key, no answer. Counted by address before looking at the key,
+ * so that trying keys is limited like everything else.
+ */
+const dataKeyGuard = async (
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction
+) => {
+  res.setHeader("Cache-Control", "private, no-store")
+  res.setHeader("X-Robots-Tag", "noindex")
+
+  if (await applyGlobalLimit(req, res, "data:ip:", DATA_LIMIT)) {
+    return
+  }
+
+  const sent = keyFrom(req.headers.authorization)
+  const key = sent
+    ? await findKey(req.scope.resolve(STORE_STATS_MODULE), sent)
+    : null
+  if (!key) {
+    res.setHeader("WWW-Authenticate", "Bearer")
+    return res.status(401).json({
+      message:
+        "This needs a key in force, sent as `Authorization: Bearer <key>`. The owner makes them in the admin, under Settings, Data access.",
+    })
+  }
+
+  const { allowed, retryAfter } = await consumeRateLimit(
+    `data:key:${key.id}`,
+    DATA_KEY_LIMIT,
+    GLOBAL_WINDOW_SECONDS
+  )
+  if (!allowed) {
+    return tooManyRequests(
+      res,
+      retryAfter,
+      "Too many requests with this key. Wait and ask again."
+    )
+  }
+
+  letIn(req, key)
+  noteUse(req.scope.resolve(Modules.CACHE), key.id)
+  return next()
+}
+
+/**
  * Per-IP throttle for proof uploads. Runs *before* multer so a flood is
  * rejected before we buffer up to 24MB of request body per call.
  */
@@ -339,6 +395,17 @@ export default defineMiddlewares({
       middlewares: [globalRateLimit("auth:ip:", AUTH_LIMIT) as any],
     },
     {
+      // With no `method`, Medusa mounts it on the path: it covers /data and
+      // everything under it, in any case and with any method.
+      matcher: "/data",
+      middlewares: [dataKeyGuard as any],
+    },
+    {
+      matcher: "/data/:dataset",
+      method: ["GET"],
+      middlewares: [validateAndTransformQuery(DataQuerySchema, {}) as any],
+    },
+    {
       matcher: "/auth/*",
       method: ["POST"],
       middlewares: [authIdentifierRateLimit as any],
@@ -364,6 +431,21 @@ export default defineMiddlewares({
       matcher: "/admin/analytics/traffic",
       method: ["GET"],
       middlewares: [validateAndTransformQuery(AnalyticsRangeSchema, {}) as any],
+    },
+    {
+      matcher: "/admin/analytics/insights",
+      method: ["GET"],
+      middlewares: [validateAndTransformQuery(AnalyticsRangeSchema, {}) as any],
+    },
+    {
+      matcher: "/admin/store-data/download",
+      method: ["GET"],
+      middlewares: [validateAndTransformQuery(DownloadSchema, {}) as any],
+    },
+    {
+      matcher: "/admin/store-data/keys",
+      method: ["POST"],
+      middlewares: [validateAndTransformBody(NewDataKeySchema) as any],
     },
     {
       matcher: "/admin/push/subscriptions",

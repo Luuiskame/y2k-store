@@ -2,8 +2,14 @@ import Medusa from "@medusajs/js-sdk"
 
 import { LANG_HEADER, getLang } from "../i18n/lang"
 
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "/"
+
+/** The whole address of something on the backend, to give to somebody else. */
+export const backendUrl = (path: string): string =>
+  new URL(path, new URL(BACKEND_URL, window.location.href)).href
+
 export const sdk = new Medusa({
-  baseUrl: import.meta.env.VITE_BACKEND_URL || "/",
+  baseUrl: BACKEND_URL,
   debug: import.meta.env.DEV,
   auth: {
     type: "session",

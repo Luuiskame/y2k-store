@@ -1,24 +1,29 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
+import { handleOf } from "../../../../lib/analytics/classify"
+import { splitProductSize } from "../../../../lib/analytics/interactions"
 import { ProductCard, productsByHandle } from "../../../../lib/analytics/products"
 import {
   InvalidRangeError,
   describeRange,
   resolveRange,
 } from "../../../../lib/analytics/time"
-import { Ranked, sharedTraffic } from "../../../../lib/analytics/traffic"
+import { OVERFLOW_FIELD, Ranked, sharedTraffic } from "../../../../lib/analytics/traffic"
 import { AnalyticsRangeQuery } from "../validators"
 
-const PRODUCT_PREFIX = "/products/"
+/** How many of each list the page shows. */
+const LISTED = 10
 
-const handleOf = (path: string): string | null =>
-  path.startsWith(PRODUCT_PREFIX) ? path.slice(PRODUCT_PREFIX.length) : null
+/** What did not fit in a day's list is counted together, with no name. */
+const named = (list: Ranked[]): Ranked[] =>
+  list.filter(({ key }) => key !== OVERFLOW_FIELD).slice(0, LISTED)
 
 /**
  * Storefront traffic for the dashboard: sessions, visitors and the shopping
- * milestones against the comparison period, the series for the chart, and
- * where visits come from, what they look at and where they reach for WhatsApp.
+ * milestones against the comparison period, the series for the chart, where
+ * visits come from, what they look at and where they reach for WhatsApp, and
+ * what they looked for and did not get.
  */
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   let range: ReturnType<typeof resolveRange>
@@ -51,6 +56,11 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       .filter(([handle]) => handle)
   )
 
+  const soldOut = named(report.sold_out_sizes).map(({ key, count }) => ({
+    ...splitProductSize(key),
+    count,
+  }))
+
   const shown = [
     ...productPages.slice(0, 10),
     ...report.landing_pages,
@@ -64,7 +74,10 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   try {
     products = await productsByHandle(
       req.scope.resolve(ContainerRegistrationKeys.QUERY),
-      shown.map((page) => handleOf(page.key)).filter((h): h is string => !!h)
+      [
+        ...shown.map((page) => handleOf(page.key)).filter((h): h is string => !!h),
+        ...soldOut.map(({ handle }) => handle),
+      ]
     )
   } catch (error) {
     logger.warn(`[analytics] product lookup failed: ${(error as Error).message}`)
@@ -89,6 +102,14 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     top_pages: withProduct(report.pages.slice(0, 10)),
     landing_pages: withProduct(report.landing_pages),
     whatsapp_pages: withProduct(report.whatsapp_pages),
+    searches: named(report.searches),
+    empty_searches: named(report.empty_searches),
+    sold_out_sizes: soldOut.map((entry) => ({
+      ...entry,
+      product: products.get(entry.handle) ?? null,
+    })),
+    checkout_steps: report.checkout_steps,
+    payment_choices: report.payment_choices,
     products: productPages.slice(0, 10).map((page) => {
       const handle = handleOf(page.key)!
       return {

@@ -4,6 +4,7 @@ import {
   PageType,
   Source,
 } from "./classify"
+import { CONTRA_ENTREGA, productSizeKey } from "./interactions"
 import {
   TrafficClient,
   memoryTrafficClient,
@@ -11,12 +12,26 @@ import {
 } from "./redis-client"
 import {
   Granularity,
+  MAX_RANGE_DAYS,
   Period,
   bucketOfDay,
   bucketsFor,
   dayKey,
   hourKey,
 } from "./time"
+import {
+  MAX_WAITING_VISITS,
+  Reached,
+  VISITS_KEY,
+  Visit,
+  askForStart,
+  askForVisit,
+  forgetVisit,
+  noteVisit,
+  productOf,
+  toStart,
+  toVisit,
+} from "./visits"
 
 /**
  * Storefront traffic, kept in Redis as counters rather than as rows.
@@ -34,6 +49,13 @@ import {
  *   analytics:d:<day>:uv        HyperLogLog unique visitors
  *   analytics:d:<day>:pg|ln|wa|ct  hashes   pages, landing pages, WhatsApp
  *                                           clicks per page, cities (capped)
+ *   analytics:d:<day>:sr|s0|so|ca  hashes   searches, the ones that found
+ *                                           nothing, sold-out sizes tapped and
+ *                                           what went into the cart (capped)
+ *
+ * What each visitor did, one by one, is kept apart (visits.ts). Every night a
+ * job copies both to Postgres (workflows/store-stats), so this is the working
+ * copy and not the only one.
  *
  * This Redis also runs the event bus, the workflow engine and the locks, with
  * `noeviction`: if it fills up, those stop. So every key here either expires
@@ -61,8 +83,13 @@ const SESSION_IDLE_SECONDS = 30 * 60
 /** The live index only has to cover the recent window; older entries go. */
 const LIVE_INDEX_RETENTION_MS = RECENT_WINDOW_MS
 
-/** A year of history plus the comparison period that goes with it. */
-const DAY_TTL_SECONDS = 400 * 24 * 60 * 60
+/**
+ * The longest range there is and the one it is compared with. Older days are
+ * in Postgres only.
+ */
+export const HISTORY_DAYS = 2 * MAX_RANGE_DAYS
+
+const DAY_TTL_SECONDS = HISTORY_DAYS * 24 * 60 * 60
 
 /**
  * Sessions seen in the last half hour past which a new session is not
@@ -71,8 +98,17 @@ const DAY_TTL_SECONDS = 400 * 24 * 60 * 60
  */
 const MAX_TRACKED_SESSIONS = 5000
 
-/** Field caps for the hashes keyed on paths and cities. */
-const CAPS = { pages: 300, landing: 200, whatsapp: 200, cities: 150 }
+/** Field caps for the hashes keyed on something a visitor can make up. */
+const CAPS = {
+  pages: 300,
+  landing: 200,
+  whatsapp: 200,
+  cities: 150,
+  searches: 200,
+  empty_searches: 100,
+  sold_out: 200,
+  cart_adds: 300,
+}
 
 /** Where fields past a cap are counted. */
 export const OVERFLOW_FIELD = "(otras)"
@@ -93,7 +129,30 @@ const KEYS = {
   landing: (day: string) => `analytics:d:${day}:ln`,
   whatsapp: (day: string) => `analytics:d:${day}:wa`,
   cities: (day: string) => `analytics:d:${day}:ct`,
+  searches: (day: string) => `analytics:d:${day}:sr`,
+  empty_searches: (day: string) => `analytics:d:${day}:s0`,
+  sold_out: (day: string) => `analytics:d:${day}:so`,
+  cart_adds: (day: string) => `analytics:d:${day}:ca`,
 }
+
+/** The hashes there are for a day, by the name they are saved under. */
+const LISTS = [
+  "breakdown",
+  "pages",
+  "landing",
+  "whatsapp",
+  "cities",
+  "searches",
+  "empty_searches",
+  "sold_out",
+  "cart_adds",
+] as const
+
+type List = (typeof LISTS)[number]
+
+const DAY_HASHES = ["day", ...LISTS] as const
+
+type DayHash = (typeof DAY_HASHES)[number]
 
 /** Short field names: there is one of these per metric per hour per day. */
 const METRICS = {
@@ -123,6 +182,12 @@ export const EVENT_TYPES = [
   "add_to_cart",
   "whatsapp",
   "purchase",
+  "select_size",
+  "remove_from_cart",
+  "search",
+  "filter",
+  "checkout_step",
+  "payment_method",
 ] as const
 
 export type EventType = (typeof EVENT_TYPES)[number]
@@ -141,6 +206,22 @@ export type TrafficEvent = {
   newVisitor: boolean
   hasCart: boolean
   loggedIn: boolean
+
+  /** Handle of the product it was about, when the page does not say. */
+  product?: string | null
+  size?: string | null
+  quantity?: number | null
+  /** What was searched, filtered, chosen or tapped. */
+  detail?: string | null
+  /** How many products a search found. */
+  results?: number | null
+  soldOut?: boolean
+  cartId?: string | null
+  orderId?: string | null
+  /** Campaign tags of the address they arrived with; as `source`, read once. */
+  medium?: string | null
+  campaign?: string | null
+  content?: string | null
 }
 
 /**
@@ -152,25 +233,45 @@ export type TrafficEvent = {
  * path: customers go back to that page to upload their transfer receipt,
  * sometimes days later, and each visit would count as another sale.
  */
-const milestoneFor = (event: TrafficEvent): MetricField | null => {
+const milestoneFor = (event: TrafficEvent): Reached | null => {
   switch (event.type) {
     case "pageview":
       if (event.page.type === "product") {
-        return METRICS.viewed_product
+        return "viewed_product"
       }
       if (event.page.type === "checkout") {
-        return METRICS.reached_checkout
+        return "reached_checkout"
       }
       return null
     case "add_to_cart":
-      return METRICS.added_to_cart
+      return "added_to_cart"
     case "whatsapp":
-      return METRICS.contacted_whatsapp
+      return "contacted_whatsapp"
     case "purchase":
-      return METRICS.purchased
+      return "purchased"
     default:
       return null
   }
+}
+
+/**
+ * How far into the checkout, or towards which way of paying, an event says
+ * the session got: a field of the day's breakdown, also counted once per
+ * session. Paying on delivery has no payment session to choose; it starts
+ * with its WhatsApp button.
+ */
+const checkoutMarkFor = (event: TrafficEvent): string | null => {
+  if (event.type === "whatsapp") {
+    return event.detail === "contra-entrega" ? `pay:${CONTRA_ENTREGA}` : null
+  }
+  if (!event.detail) {
+    return null
+  }
+  return event.type === "checkout_step"
+    ? `step:${event.detail}`
+    : event.type === "payment_method"
+    ? `pay:${event.detail}`
+    : null
 }
 
 const withDeadline = <T>(promise: Promise<T>, ms: number): Promise<T> =>
@@ -236,6 +337,29 @@ export type TrafficReport = {
   pages: Ranked[]
   landing_pages: Ranked[]
   whatsapp_pages: Ranked[]
+  searches: Ranked[]
+  empty_searches: Ranked[]
+  /** Keyed by product and size: see `splitProductSize`. */
+  sold_out_sizes: Ranked[]
+  cart_adds: Ranked[]
+  /** Sessions that got to each step of the checkout, and to each way of paying. */
+  checkout_steps: Ranked[]
+  payment_choices: Ranked[]
+}
+
+/** A finished day as it is copied to Postgres, and back if Redis loses it. */
+export type DaySnapshot = {
+  day: string
+  visitors: number
+  /** The day's HyperLogLog, to count visitors across days without repeating. */
+  visitors_sketch: string | null
+  hashes: Partial<Record<DayHash, Record<string, number>>>
+}
+
+export type DayTraffic = {
+  day: string
+  /** Null for a day nothing was recorded on. */
+  totals: (Totals & { visitors: number }) | null
 }
 
 type Series = { buckets: string[]; sessions: (number | null)[]; pageviews: (number | null)[] }
@@ -376,9 +500,25 @@ const toLiveVisitor = (
   purchased: hash[`f:${METRICS.purchased}`] === "1",
 })
 
+/** Keys read or written in one pipeline by the calls that go day by day. */
+const CHUNK = 100
+
+const chunksOf = <T>(items: T[], size = CHUNK): T[][] =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, i) =>
+    items.slice(i * size, (i + 1) * size)
+  )
+
+const toCounts = (hash: Record<string, string>): Record<string, number> =>
+  Object.fromEntries(
+    Object.entries(hash).map(([field, value]) => [field, Number(value) || 0])
+  )
+
 export const createTrafficStore = (
   client: TrafficClient,
-  { maxSessions = MAX_TRACKED_SESSIONS }: { maxSessions?: number } = {}
+  {
+    maxSessions = MAX_TRACKED_SESSIONS,
+    maxWaitingVisits = MAX_WAITING_VISITS,
+  }: { maxSessions?: number; maxWaitingVisits?: number } = {}
 ) => ({
   /**
    * Records one beacon. Resolves to false when it was dropped because the
@@ -392,14 +532,21 @@ export const createTrafficStore = (
       // Out of the live list at once. The session itself stays, so coming
       // back within half an hour continues it instead of starting another.
       await withDeadline(
-        client.batch().zrem(KEYS.live, event.sessionId).exec(),
+        client
+          .batch()
+          .zrem(KEYS.live, event.sessionId)
+          .ztouch(VISITS_KEY, now, event.sessionId)
+          .exec(),
         WRITE_DEADLINE_MS
       )
       return true
     }
 
-    const [tracked, known] = await withDeadline(
-      client.batch().zcard(KEYS.live).exists(sessionKey).exec(),
+    const [tracked, known, waiting, start] = await withDeadline(
+      askForStart(
+        client.batch().zcard(KEYS.live).exists(sessionKey).zcard(VISITS_KEY),
+        event.sessionId
+      ).exec(),
       WRITE_DEADLINE_MS
     )
     if (!known && Number(tracked) >= maxSessions) {
@@ -409,12 +556,16 @@ export const createTrafficStore = (
     const day = dayKey(now)
     const hour = hourKey(now)
     const milestone = milestoneFor(event)
+    const checkoutMark = checkoutMarkFor(event)
 
-    // Replies 0 and 1 are read below: whether this event opened the session,
-    // and whether it is the session's first time reaching `milestone`.
+    // The first replies are read below: whether this event opened the
+    // session, and whether it is the session's first time reaching each mark.
     const session = client.batch().hsetnx(sessionKey, "day", day)
-    if (milestone) {
-      session.hsetnx(sessionKey, `f:${milestone}`, "1")
+    const marks = [milestone && METRICS[milestone], checkoutMark].filter(
+      (mark): mark is string => !!mark
+    )
+    for (const mark of marks) {
+      session.hsetnx(sessionKey, `f:${mark}`, "1")
     }
     session
       // Set once, by the event that opens the session: later beacons carry no
@@ -440,9 +591,14 @@ export const createTrafficStore = (
       .zadd(KEYS.live, now, event.sessionId)
       .zremrangebyscore(KEYS.live, now - LIVE_INDEX_RETENTION_MS)
 
+    const startedAt = toStart(start)
+    if (startedAt !== null || Number(waiting) < maxWaitingVisits) {
+      noteVisit(session, event, startedAt, milestone ? [milestone] : [], now)
+    }
+
     const replies = await withDeadline(session.exec(), WRITE_DEADLINE_MS)
     const newSession = Number(replies[0]) === 1
-    const newMilestone = milestone !== null && Number(replies[1]) === 1
+    const newMarks = marks.filter((_, i) => Number(replies[i + 1]) === 1)
 
     const counters = client.batch()
     const touched = new Set<string>([KEYS.day(day)])
@@ -489,8 +645,35 @@ export const createTrafficStore = (
       countCapped(KEYS.whatsapp(day), event.page.path, CAPS.whatsapp)
     }
 
-    if (newMilestone) {
-      count(milestone!)
+    if (event.type === "search" && event.detail) {
+      countCapped(KEYS.searches(day), event.detail, CAPS.searches)
+      if (event.results === 0) {
+        countCapped(KEYS.empty_searches(day), event.detail, CAPS.empty_searches)
+      }
+    }
+
+    const product = productOf(event)
+    if (product && event.type === "add_to_cart") {
+      countCapped(
+        KEYS.cart_adds(day),
+        productSizeKey(product, event.size ?? null),
+        CAPS.cart_adds
+      )
+    }
+    if (product && event.type === "select_size" && event.soldOut) {
+      countCapped(
+        KEYS.sold_out(day),
+        productSizeKey(product, event.size ?? null),
+        CAPS.sold_out
+      )
+    }
+
+    if (milestone && newMarks.includes(METRICS[milestone])) {
+      count(METRICS[milestone])
+    }
+    if (checkoutMark && newMarks.includes(checkoutMark)) {
+      touched.add(KEYS.breakdown(day))
+      counters.hincrby(KEYS.breakdown(day), checkoutMark, 1)
     }
 
     for (const key of touched) {
@@ -553,12 +736,7 @@ export const createTrafficStore = (
     current.days.forEach((day) => batch.hgetall(KEYS.day(day)))
     previous.days.forEach((day) => batch.hgetall(KEYS.day(day)))
     current.days.forEach((day) =>
-      batch
-        .hgetall(KEYS.breakdown(day))
-        .hgetall(KEYS.pages(day))
-        .hgetall(KEYS.landing(day))
-        .hgetall(KEYS.whatsapp(day))
-        .hgetall(KEYS.cities(day))
+      LISTS.forEach((list) => batch.hgetall(KEYS[list](day)))
     )
     batch.pfcount(current.days.map(KEYS.visitors))
     batch.pfcount(previous.days.map(KEYS.visitors))
@@ -574,11 +752,12 @@ export const createTrafficStore = (
 
     const currentDays = take(current.days.length)
     const previousDays = take(previous.days.length)
-    const perDay = take(current.days.length * 5)
+    const perDay = take(current.days.length * LISTS.length)
     const [currentVisitors, previousVisitors] = replies.slice(at) as number[]
 
-    const column = (offset: number) => perDay.filter((_, i) => i % 5 === offset)
-    const breakdowns = column(0)
+    const all = (list: List) =>
+      perDay.filter((_, i) => i % LISTS.length === LISTS.indexOf(list))
+    const breakdowns = all("breakdown")
 
     const visitorTypes = rank(breakdowns, 2, "visitor:")
     const visitorCount = (key: string) =>
@@ -605,10 +784,151 @@ export const createTrafficStore = (
       devices: rank(breakdowns, 3, "device:"),
       sources: rank(breakdowns, 12, "source:"),
       countries: rank(breakdowns, 8, "country:"),
-      cities: rank(column(4), 10),
-      pages: rank(column(1), 300),
-      landing_pages: rank(column(2), 10),
-      whatsapp_pages: rank(column(3), 10),
+      cities: rank(all("cities"), 10),
+      pages: rank(all("pages"), 300),
+      landing_pages: rank(all("landing"), 10),
+      whatsapp_pages: rank(all("whatsapp"), 10),
+      searches: rank(all("searches"), 100),
+      empty_searches: rank(all("empty_searches"), 100),
+      sold_out_sizes: rank(all("sold_out"), 100),
+      cart_adds: rank(all("cart_adds"), 300),
+      checkout_steps: rank(breakdowns, 10, "step:"),
+      payment_choices: rank(breakdowns, 10, "pay:"),
+    }
+  },
+
+  /** Each day on its own, for whoever wants the history and not a summary. */
+  async daily(days: string[]): Promise<DayTraffic[]> {
+    const result: DayTraffic[] = []
+    for (const chunk of chunksOf(days)) {
+      const batch = client.batch()
+      chunk.forEach((day) =>
+        batch.hgetall(KEYS.day(day)).pfcount([KEYS.visitors(day)])
+      )
+      const replies = await withDeadline(batch.exec(), READ_DEADLINE_MS)
+      chunk.forEach((day, i) => {
+        const hash = replies[i * 2] as Record<string, string>
+        result.push({
+          day,
+          totals: Object.keys(hash).length
+            ? { ...periodTotals([hash], null), visitors: Number(replies[i * 2 + 1]) }
+            : null,
+        })
+      })
+    }
+    return result
+  },
+
+  /**
+   * The visits there is a record of here and not yet in Postgres, oldest
+   * first. With `idleFor`, only the ones nobody has touched for that long.
+   */
+  async waitingVisits(
+    { idleFor = 0, limit = maxWaitingVisits }: { idleFor?: number; limit?: number } = {},
+    now: number = Date.now()
+  ): Promise<Visit[]> {
+    const [members] = await withDeadline(
+      client.batch().zoldest(VISITS_KEY, now - idleFor, limit).exec(),
+      READ_DEADLINE_MS
+    )
+    const visits: Visit[] = []
+    for (const chunk of chunksOf(members as [string, number][])) {
+      const batch = client.batch()
+      chunk.forEach(([sid]) => askForVisit(batch, sid))
+      const replies = await withDeadline(batch.exec(), READ_DEADLINE_MS)
+      chunk.forEach(([sid, lastSeenAt], i) => {
+        const visit = toVisit(
+          sid,
+          lastSeenAt,
+          replies[i * 2] as Record<string, string>,
+          replies[i * 2 + 1] as string[]
+        )
+        if (visit) {
+          visits.push(visit)
+        }
+      })
+    }
+    return visits
+  },
+
+  /** Lets go of visits once they are safe in Postgres. */
+  async forgetVisits(sessionIds: string[]): Promise<void> {
+    for (const chunk of chunksOf(sessionIds)) {
+      const batch = client.batch()
+      chunk.forEach((sid) => forgetVisit(batch, sid))
+      await withDeadline(batch.exec(), READ_DEADLINE_MS)
+    }
+  },
+
+  /** Which of these days have anything recorded. */
+  async daysKept(days: string[]): Promise<string[]> {
+    if (days.length === 0) {
+      return []
+    }
+    const batch = client.batch()
+    days.forEach((day) => batch.exists(KEYS.day(day)))
+    const replies = await withDeadline(batch.exec(), READ_DEADLINE_MS)
+    return days.filter((_, i) => replies[i] === true)
+  },
+
+  /** Everything there is of each day, to be copied elsewhere. */
+  async readDays(days: string[]): Promise<DaySnapshot[]> {
+    const snapshots: DaySnapshot[] = []
+    for (const chunk of chunksOf(days, 20)) {
+      const batch = client.batch()
+      chunk.forEach((day) => {
+        DAY_HASHES.forEach((name) => batch.hgetall(KEYS[name](day)))
+        batch.pfcount([KEYS.visitors(day)]).pfdump(KEYS.visitors(day))
+      })
+      const replies = await withDeadline(batch.exec(), READ_DEADLINE_MS)
+      const perDay = DAY_HASHES.length + 2
+      chunk.forEach((day, i) => {
+        const mine = replies.slice(i * perDay, (i + 1) * perDay)
+        const hashes: DaySnapshot["hashes"] = {}
+        DAY_HASHES.forEach((name, at) => {
+          const counts = toCounts(mine[at] as Record<string, string>)
+          if (Object.keys(counts).length > 0) {
+            hashes[name] = counts
+          }
+        })
+        snapshots.push({
+          day,
+          visitors: Number(mine[DAY_HASHES.length]),
+          visitors_sketch: (mine[DAY_HASHES.length + 1] as string | null) ?? null,
+          hashes,
+        })
+      })
+    }
+    return snapshots
+  },
+
+  /**
+   * Puts days back as they were copied. For the ones Redis no longer has:
+   * whatever it holds of them is replaced, not added to.
+   */
+  async restoreDays(snapshots: DaySnapshot[]): Promise<void> {
+    for (const chunk of chunksOf(snapshots, 20)) {
+      const batch = client.batch()
+      for (const { day, visitors_sketch, hashes } of chunk) {
+        batch.del([...DAY_HASHES.map((name) => KEYS[name](day)), KEYS.visitors(day)])
+        for (const name of DAY_HASHES) {
+          const counts = Object.entries(hashes[name] ?? {})
+          if (counts.length > 0) {
+            batch
+              .hset(
+                KEYS[name](day),
+                Object.fromEntries(counts.map(([field, n]) => [field, String(n)]))
+              )
+              .expire(KEYS[name](day), DAY_TTL_SECONDS)
+          }
+        }
+        if (visitors_sketch) {
+          batch
+            .pfload(KEYS.visitors(day), visitors_sketch)
+            .expire(KEYS.visitors(day), DAY_TTL_SECONDS)
+        }
+      }
+      await withDeadline(batch.exec(), READ_DEADLINE_MS)
     }
   },
 })
