@@ -1,10 +1,26 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
-import { ArrowPath, ChartBar } from "@medusajs/icons"
-import { Container, Heading, IconButton, Select, Text, Tooltip } from "@medusajs/ui"
+import { ArrowDownTray, ArrowPath, ChartBar } from "@medusajs/icons"
+import {
+  Button,
+  Container,
+  Heading,
+  IconButton,
+  Select,
+  Text,
+  Tooltip,
+} from "@medusajs/ui"
 import { useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 
+import { ChartColors } from "../../components/analytics/colors"
 import { SalesHero } from "../../components/analytics/hero"
+import {
+  CheckoutSteps,
+  Journeys,
+  MissedSizes,
+  OpenCarts,
+  Searches,
+} from "../../components/analytics/insights"
 import { LivePanel } from "../../components/analytics/live-panel"
 import { PhotoMode } from "../../components/analytics/photo-mode"
 import {
@@ -23,35 +39,38 @@ import {
   WhatsappPages,
 } from "../../components/analytics/sections"
 import { BigLine } from "../../components/larp/motto"
+import { DownloadSheet } from "../../components/store-data/download-sheet"
+import { InventoryValueLink } from "../../components/store-data/inventory-link"
 import { useT } from "../../i18n/use-t"
-import { PRESETS, Preset, useLive, useSales, useTraffic } from "../../lib/analytics"
+import {
+  PRESETS,
+  Preset,
+  useInsights,
+  useLive,
+  useSales,
+  useTraffic,
+} from "../../lib/analytics"
 import { formatRange } from "../../lib/analytics-format"
 import { STORE_HANDLE } from "../../lib/orders-format"
 import { useAccountTheme, useThemePrefs } from "../../lib/theme-sync"
 import { useIsPhone } from "../../lib/use-media"
+import { useSheet } from "../../lib/use-sheet"
 
 /** The chosen period is remembered per browser; losing it costs nothing. */
 const PRESET_KEY = "y2k-analytics-preset"
 
-/**
- * Chart colors. The series takes the palette's accent (every palette's
- * accent is checked for 4.5:1 against its cards, well over the 3:1 a chart
- * mark needs; see theme/__tests__), with Medusa's blue as the value when no
- * palette is on. The grays for the comparison line are one step off the
- * surfaces in each mode. Green stays green: it means "live", not "brand".
- */
-const CHART_COLORS = `
-.y2k-analytics {
-  --an-series: var(--y2k-accent, #3b82f6);
-  --an-context: #8e8e96;
-  --an-track: var(--y2k-wash, rgba(59, 130, 246, 0.14));
-  --an-live: #0ca30c;
-}
-.dark .y2k-analytics {
-  --an-context: #71717a;
-  --an-live: #22c55e;
-}
-`
+/** What the cards under it have in common, so a long page can be skimmed. */
+const GroupTitle = ({ children }: { children: string }) => (
+  <Text
+    as="p"
+    size="xsmall"
+    leading="compact"
+    weight="plus"
+    className="text-ui-fg-subtle px-1 pt-4 uppercase tracking-[0.16em]"
+  >
+    {children}
+  </Text>
+)
 
 const readPreset = (): Preset => {
   try {
@@ -76,6 +95,8 @@ const AnalyticsPage = () => {
 
   const sales = useSales(preset)
   const traffic = useTraffic(preset)
+  const insights = useInsights(preset)
+  const download = useSheet("descargar")
   // Same query the live panel runs, shared through the cache: one request.
   const live = useLive()
 
@@ -89,23 +110,35 @@ const AnalyticsPage = () => {
 
   const words = t.analytics.presets[preset]
   const range = sales.data?.range ?? traffic.data?.range
-  const refreshing = sales.isFetching || traffic.isFetching
+  const refreshing = sales.isFetching || traffic.isFetching || insights.isFetching
 
-  const refresh = (
-    <Tooltip content={t.analytics.refresh}>
-      <IconButton
-        size="small"
-        aria-label={t.analytics.refresh}
-        onClick={() => queryClient.invalidateQueries({ queryKey: ["y2k-analytics"] })}
-      >
-        <ArrowPath className={refreshing ? "animate-spin" : undefined} />
-      </IconButton>
-    </Tooltip>
+  const actions = (
+    <div className="flex shrink-0 items-center gap-x-2">
+      {phone ? (
+        <IconButton size="small" aria-label={t.analytics.download} onClick={download.open}>
+          <ArrowDownTray />
+        </IconButton>
+      ) : (
+        <Button size="small" variant="secondary" onClick={download.open}>
+          <ArrowDownTray />
+          {t.analytics.download}
+        </Button>
+      )}
+      <Tooltip content={t.analytics.refresh}>
+        <IconButton
+          size="small"
+          aria-label={t.analytics.refresh}
+          onClick={() => queryClient.invalidateQueries({ queryKey: ["y2k-analytics"] })}
+        >
+          <ArrowPath className={refreshing ? "animate-spin" : undefined} />
+        </IconButton>
+      </Tooltip>
+    </div>
   )
 
   return (
     <div className="y2k-analytics flex flex-col gap-y-3" data-y2k-ready>
-      <style>{CHART_COLORS}</style>
+      <ChartColors />
 
       {openerOn && opener && (
         // The page opens with a line of the owner's, the way it closes with
@@ -131,7 +164,7 @@ const AnalyticsPage = () => {
                 {t.analytics.storeTime}
               </Text>
             </div>
-            {refresh}
+            {actions}
           </div>
           <div className="y2k-chips" role="group" aria-label={t.analytics.period}>
             {PRESETS.map((p) => (
@@ -173,7 +206,7 @@ const AnalyticsPage = () => {
                 ))}
               </Select.Content>
             </Select>
-            {refresh}
+            {actions}
           </div>
         </Container>
       )}
@@ -184,14 +217,29 @@ const AnalyticsPage = () => {
       <Trend sales={sales} traffic={traffic} />
       <LivePanel />
 
+      <GroupTitle>{t.analytics.groups.path}</GroupTitle>
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
         <Behavior traffic={traffic} />
-        <Sources traffic={traffic} />
+        <Sources traffic={traffic} insights={insights} />
       </div>
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+        <CheckoutSteps traffic={traffic} />
+        <OpenCarts insights={insights} />
+      </div>
+      <Journeys insights={insights} />
+
+      <GroupTitle>{t.analytics.groups.products}</GroupTitle>
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
         <BestSellers sales={sales} />
         <MostViewed traffic={traffic} />
       </div>
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+        <Searches traffic={traffic} />
+        <MissedSizes traffic={traffic} />
+      </div>
+      <InventoryValueLink />
+
+      <GroupTitle>{t.analytics.groups.people}</GroupTitle>
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
         <Provinces sales={sales} />
         <PaymentMethods sales={sales} />
@@ -216,6 +264,8 @@ const AnalyticsPage = () => {
           </span>
         </section>
       )}
+
+      <DownloadSheet isOpen={download.isOpen} onClose={download.close} preset={preset} />
 
       {photo && (
         <PhotoMode

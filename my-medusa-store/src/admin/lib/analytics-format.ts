@@ -187,13 +187,16 @@ export const deviceLabel = (key: string) => tr().analytics.format.devices[key] ?
 
 // The backend only lets `[a-z0-9_-]` into a path segment, so a slug needs no
 // decoding, just spaces and a capital.
-const prettySlug = (slug: string) => {
+export const prettySlug = (slug: string) => {
   const words = slug.replace(/[-_]+/g, " ").trim()
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
 /** What a normalized storefront path is called on the dashboard. */
-export const pageLabel = (path: string, product?: ProductCard | null): string => {
+export const pageLabel = (
+  path: string,
+  product?: Pick<ProductCard, "title"> | null
+): string => {
   if (product) {
     return product.title
   }
@@ -259,3 +262,12 @@ export const paymentMethodLabel = (providerId: string | null) => {
   }
   return providerId
 }
+
+/**
+ * The same for the short names the visits are kept with (`contra_entrega`):
+ * the provider's own, without what Medusa wraps it in.
+ */
+export const paymentChoiceLabel = (name: string) =>
+  paymentMethodLabel(
+    name === "system" ? "pp_system_default" : `pp_${name.replace(/_/g, "-")}`
+  )

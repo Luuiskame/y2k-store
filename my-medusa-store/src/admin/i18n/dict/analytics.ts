@@ -16,6 +16,7 @@ export const analyticsEs = {
   subtitleShort: "Ventas y visitas",
   subtitleLong: "Ventas y visitas de la tienda",
   refresh: "Actualizar ahora",
+  download: "Descargar",
   period: "Período",
 
   presets: {
@@ -140,12 +141,107 @@ export const analyticsEs = {
       ].join(" · "),
   },
 
+  /** What each stretch of the page is about, over its cards. */
+  groups: {
+    path: "De la visita a la compra",
+    products: "Qué buscan y qué se lleva la gente",
+    people: "Quiénes son y por dónde entran",
+  },
+
+  checkout: {
+    title: "Dentro del checkout",
+    description: "Visitas que llegaron a cada paso",
+    steps: {
+      address: "Dirección",
+      delivery: "Envío",
+      payment: "Forma de pago",
+      review: "Revisar y confirmar",
+    } as Record<string, string>,
+    choices: "Con qué quieren pagar",
+    empty: "No hay pasos registrados en este período.",
+  },
+
+  carts: {
+    title: "Carritos sin terminar",
+    description: (days: number) =>
+      `De los últimos ${days} días, sin importar el período elegido`,
+    summary: (count: number, shown: string, amount: string) =>
+      `${shown} ${count === 1 ? "carrito" : "carritos"} · ${amount}`,
+    phones: (count: number, shown: string) =>
+      count === 0
+        ? "Ninguno dejó teléfono"
+        : `${shown} ${count === 1 ? "dejó" : "dejaron"} su teléfono`,
+    noName: "Sin nombre todavía",
+    gotTo: {
+      cart: "No pasó del carrito",
+      address: "Puso su dirección",
+      shipping: "Eligió envío",
+    } as Record<string, string>,
+    hint: "Tocá uno para registrarlo como pedido.",
+    empty: "No hay ninguno.",
+  },
+
+  searches: {
+    title: "Qué buscan en la tienda",
+    description: "Lo que escriben en el buscador del catálogo",
+    top: "Lo más buscado",
+    missing: "Buscaron y no había nada",
+    times: (count: number, shown: string) => `${shown} ${count === 1 ? "vez" : "veces"}`,
+    empty: "No hay búsquedas registradas en este período.",
+  },
+
+  missed: {
+    title: "Tallas agotadas que quieren",
+    description: "Toques en una talla sin unidades",
+    size: (size: string) => `Talla ${size}`,
+    taps: (count: number, shown: string) => `${shown} ${count === 1 ? "toque" : "toques"}`,
+    empty: "No hay toques registrados en este período.",
+  },
+
+  journeys: {
+    title: "Visitas paso a paso",
+    description: "Las últimas que hicieron algo más que mirar. Sin nombres ni datos personales.",
+    empty: "Todavía no hay ninguna en este período.",
+    from: (source: string) => `Llegó por ${source}`,
+    firstTime: "Primera vez",
+    cameBack: "Ya había venido",
+    steps: (count: number) => `${count} ${count === 1 ? "paso" : "pasos"}`,
+    seeOrder: "Ver el pedido",
+    showAll: (count: number) => `Ver las ${count}`,
+    did: {
+      view: (page: string) => `Vio: ${page}`,
+      selectSize: (size: string) => `Eligió la talla ${size}`,
+      soldOutSize: (size: string) => `Tocó la talla ${size}, que está agotada`,
+      addToCart: (what: string | null) =>
+        what ? `Agregó al carrito: ${what}` : "Agregó algo al carrito",
+      removeFromCart: (what: string | null) =>
+        what ? `Quitó del carrito: ${what}` : "Quitó algo del carrito",
+      search: (text: string) => `Buscó «${text}»`,
+      searchNothing: (text: string) => `Buscó «${text}» y no salió nada`,
+      filterCategory: (name: string) => `Filtró por ${name}`,
+      filterSize: (size: string) => `Filtró por talla ${size}`,
+      sort: "Cambió el orden",
+      checkoutStep: (step: string) => `Checkout: ${step}`,
+      paymentMethod: (method: string) => `Eligió pagar con ${method}`,
+      whatsapp: "Abrió WhatsApp",
+      whatsappCashOnDelivery: "Abrió WhatsApp para pagar contra entrega",
+      purchase: "Compró",
+      other: "Hizo algo más",
+    },
+  },
+
   noVisits: "Todavía no hay visitas en este período.",
   noSales: "Sin ventas en este período.",
 
   sources: {
     title: "De dónde llegan",
-    description: "Por sesión. Instagram y Facebook se reconocen aunque no manden referencia.",
+    description: "Visitas, y al lado lo que compraron",
+    sold: (count: number, shown: string, amount: string) =>
+      `${shown} ${count === 1 ? "pedido" : "pedidos"} · ${amount}`,
+    untraced: (count: number, shown: string, amount: string) =>
+      `${shown} ${count === 1 ? "pedido" : "pedidos"} (${amount}) sin una visita que ${
+        count === 1 ? "lo explique: lo registraste" : "los explique: los registraste"
+      } vos o ${count === 1 ? "es" : "son"} de antes de guardar las visitas una por una.`,
   },
   bestSellers: {
     title: "Más vendidos",
@@ -189,7 +285,11 @@ export const analyticsEs = {
     middle: "una vez en cada celular y computadora que usás. Con",
     after: "se vuelve a contar. Los pedidos que hacés siempre cuentan como ventas.",
     privacy:
-      "Todas las fechas y horas son de Honduras. No se guardan direcciones IP ni datos personales de las visitas.",
+      "Todas las fechas y horas son de Honduras. De cada visita se guarda lo que hizo en la tienda y, si compró, cuál fue el pedido. No se guardan direcciones IP, nombres, teléfonos ni correos.",
+    saved: (day: string) =>
+      `Las estadísticas se copian cada noche a la base de datos. Guardado hasta el ${day}.`,
+    notSaved: "Las estadísticas se copian cada noche a la base de datos. La primera copia es esta noche.",
+    access: "Acceso a los datos",
   },
 
   change: { flat: "Sin cambio", up: "Subió", down: "Bajó" },
@@ -287,6 +387,7 @@ export const analyticsEn: Words<typeof analyticsEs> = {
   subtitleShort: "Sales and visits",
   subtitleLong: "Store sales and visits",
   refresh: "Refresh now",
+  download: "Download",
   period: "Period",
 
   presets: {
@@ -395,12 +496,101 @@ export const analyticsEn: Words<typeof analyticsEs> = {
       ].join(" · "),
   },
 
+  groups: {
+    path: "From the visit to the order",
+    products: "What they look for and what they take",
+    people: "Who they are and where they come in",
+  },
+
+  checkout: {
+    title: "Inside the checkout",
+    description: "Visits that reached each step",
+    steps: {
+      address: "Address",
+      delivery: "Shipping",
+      payment: "Payment method",
+      review: "Review and confirm",
+    },
+    choices: "How they want to pay",
+    empty: "No steps recorded in this period.",
+  },
+
+  carts: {
+    title: "Unfinished carts",
+    description: (days) => `From the last ${days} days, whatever period is selected`,
+    summary: (count, shown, amount) =>
+      `${shown} ${count === 1 ? "cart" : "carts"} · ${amount}`,
+    phones: (count, shown) =>
+      count === 0 ? "None left a phone number" : `${shown} left a phone number`,
+    noName: "No name yet",
+    gotTo: {
+      cart: "Did not get past the cart",
+      address: "Entered an address",
+      shipping: "Chose shipping",
+    },
+    hint: "Tap one to register it as an order.",
+    empty: "There are none.",
+  },
+
+  searches: {
+    title: "What they search for",
+    description: "What they type in the catalog's search",
+    top: "Most searched",
+    missing: "Searched and found nothing",
+    times: (count, shown) => `${shown} ${count === 1 ? "time" : "times"}`,
+    empty: "No searches recorded in this period.",
+  },
+
+  missed: {
+    title: "Sold-out sizes they want",
+    description: "Taps on a size with no units left",
+    size: (size) => `Size ${size}`,
+    taps: (count, shown) => `${shown} ${count === 1 ? "tap" : "taps"}`,
+    empty: "No taps recorded in this period.",
+  },
+
+  journeys: {
+    title: "Visits step by step",
+    description: "The latest that did more than look. No names or personal data.",
+    empty: "None in this period yet.",
+    from: (source) => `Came from ${source}`,
+    firstTime: "First time",
+    cameBack: "Had come before",
+    steps: (count) => `${count} ${count === 1 ? "step" : "steps"}`,
+    seeOrder: "See the order",
+    showAll: (count) => `Show all ${count}`,
+    did: {
+      view: (page) => `Viewed: ${page}`,
+      selectSize: (size) => `Chose size ${size}`,
+      soldOutSize: (size) => `Tapped size ${size}, which is sold out`,
+      addToCart: (what) => (what ? `Added to cart: ${what}` : "Added something to the cart"),
+      removeFromCart: (what) =>
+        what ? `Removed from cart: ${what}` : "Removed something from the cart",
+      search: (text) => `Searched “${text}”`,
+      searchNothing: (text) => `Searched “${text}” and found nothing`,
+      filterCategory: (name) => `Filtered by ${name}`,
+      filterSize: (size) => `Filtered by size ${size}`,
+      sort: "Changed the order",
+      checkoutStep: (step) => `Checkout: ${step}`,
+      paymentMethod: (method) => `Chose to pay with ${method}`,
+      whatsapp: "Opened WhatsApp",
+      whatsappCashOnDelivery: "Opened WhatsApp to pay on delivery",
+      purchase: "Bought",
+      other: "Did something else",
+    },
+  },
+
   noVisits: "No visits in this period yet.",
   noSales: "No sales in this period.",
 
   sources: {
     title: "Where they come from",
-    description: "Per session. Instagram and Facebook are recognized even when they send no referrer.",
+    description: "Visits, and next to them what they bought",
+    sold: (count, shown, amount) => `${shown} ${count === 1 ? "order" : "orders"} · ${amount}`,
+    untraced: (count, shown, amount) =>
+      `${shown} ${count === 1 ? "order" : "orders"} (${amount}) with no visit to explain ${
+        count === 1 ? "it: you registered it" : "them: you registered them"
+      } yourself or ${count === 1 ? "it is" : "they are"} from before visits were saved one by one.`,
   },
   bestSellers: {
     title: "Best sellers",
@@ -444,7 +634,11 @@ export const analyticsEn: Words<typeof analyticsEs> = {
     middle: "once on every phone and computer you use. With",
     after: "they count again. The orders you place always count as sales.",
     privacy:
-      "All dates and times are Honduras time. No IP addresses or personal data of visitors are stored.",
+      "All dates and times are Honduras time. For each visit, what it did on the store is kept and, if it bought, which order it was. No IP addresses, names, phones or emails are kept.",
+    saved: (day) =>
+      `Statistics are copied to the database every night. Saved up to ${day}.`,
+    notSaved: "Statistics are copied to the database every night. The first copy is tonight.",
+    access: "Data access",
   },
 
   change: { flat: "No change", up: "Up", down: "Down" },

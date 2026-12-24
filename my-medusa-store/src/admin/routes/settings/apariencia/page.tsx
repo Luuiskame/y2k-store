@@ -14,6 +14,7 @@ import {
 import { CSSProperties, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { Toggle } from "../../../components/common/toggle"
 import { BigLine } from "../../../components/larp/motto"
 import { Ticker } from "../../../components/larp/ticker"
 import { alignDashboard } from "../../../i18n/dashboard"
@@ -277,32 +278,6 @@ const OptionCard = ({
       </span>
     )}
   </button>
-)
-
-const Toggle = ({
-  id,
-  label,
-  description,
-  checked,
-  onChange,
-}: {
-  id: string
-  label: string
-  description: string
-  checked: boolean
-  onChange: (checked: boolean) => void
-}) => (
-  <div className="flex items-start justify-between gap-4 px-6 py-4">
-    <div className="flex flex-col gap-1">
-      <Label htmlFor={id} size="small" weight="plus">
-        {label}
-      </Label>
-      <Text size="small" leading="compact" className="text-ui-fg-subtle">
-        {description}
-      </Text>
-    </div>
-    <Switch id={id} checked={checked} onCheckedChange={onChange} />
-  </div>
 )
 
 /** The sizes by the letters the store already sells in. */
@@ -819,6 +794,7 @@ const AparienciaPage = () => {
         />
         <Toggle
           id="y2k-hype"
+          className="px-6 py-4"
           label={words.larp.hypeLabel}
           description={words.larp.hypeHelp}
           checked={prefs.hype}
@@ -832,6 +808,7 @@ const AparienciaPage = () => {
         </div>
         <Toggle
           id="y2k-aura"
+          className="px-6 py-4"
           label={words.auraLabel}
           description={palette.modes ? words.auraOn : words.auraOff}
           checked={prefs.aura}
@@ -839,6 +816,7 @@ const AparienciaPage = () => {
         />
         <Toggle
           id="y2k-tabbar"
+          className="px-6 py-4"
           label={words.tabbarLabel}
           description={words.tabbarHelp}
           checked={prefs.tabbar}

@@ -1,4 +1,4 @@
-import { Text } from "@medusajs/ui"
+import { Text, clx } from "@medusajs/ui"
 import type { ReactNode } from "react"
 
 import { Empty } from "./section"
@@ -12,6 +12,8 @@ export type BarItem = {
   display: string
   /** Secondary figure after the value, e.g. a share or a second count. */
   detail?: string
+  /** A line of its own under the bar. */
+  note?: string
   leading?: ReactNode
 }
 
@@ -24,11 +26,16 @@ export const BarList = ({
   items,
   empty,
   max,
+  picked = null,
+  onPick,
 }: {
   items: BarItem[]
   empty: string
   /** Full-length value. Defaults to the largest item; pass a total for shares. */
   max?: number
+  /** Makes each row a button. The picked one stands out from the rest. */
+  picked?: string | null
+  onPick?: (key: string) => void
 }) => {
   if (items.length === 0) {
     return <Empty>{empty}</Empty>
@@ -39,45 +46,79 @@ export const BarList = ({
   const widthOf = (value: number) =>
     scale > 0 && value > 0 ? Math.min(100, Math.max(2, (value / scale) * 100)) : 0
 
+  // Spans all the way in: a row can be a button, which takes nothing else.
+  const row = (item: BarItem) => (
+    <>
+      <span className="flex items-center justify-between gap-x-3">
+        <span className="flex min-w-0 items-center gap-x-2">
+          {item.leading}
+          <Text as="span" size="small" leading="compact" className="truncate">
+            {item.label}
+          </Text>
+        </span>
+        <span className="flex shrink-0 items-baseline gap-x-2">
+          <Text as="span" size="small" leading="compact" weight="plus" className="tabular-nums">
+            {item.display}
+          </Text>
+          {item.detail && (
+            <Text
+              as="span"
+              size="xsmall"
+              leading="compact"
+              className="text-ui-fg-muted tabular-nums"
+            >
+              {item.detail}
+            </Text>
+          )}
+        </span>
+      </span>
+      <span
+        className="block h-1.5 w-full overflow-hidden rounded-full"
+        style={{ backgroundColor: "var(--an-track)" }}
+      >
+        <span
+          className="block h-full rounded-full"
+          style={{
+            width: `${widthOf(item.value)}%`,
+            backgroundColor: "var(--an-series)",
+          }}
+        />
+      </span>
+      {item.note && (
+        <Text as="span" size="xsmall" leading="compact" className="text-ui-fg-subtle tabular-nums">
+          {item.note}
+        </Text>
+      )}
+    </>
+  )
+  const rowClass =
+    "hover:bg-ui-bg-base-hover flex flex-col gap-y-1.5 rounded-md px-2 py-1.5 transition-colors"
+
   return (
     <ul className="-mx-2 flex flex-col gap-y-1">
-      {items.map((item) => (
-        <li
-          key={item.key}
-          className="hover:bg-ui-bg-base-hover flex flex-col gap-y-1.5 rounded-md px-2 py-1.5 transition-colors"
-        >
-          <div className="flex items-center justify-between gap-x-3">
-            <div className="flex min-w-0 items-center gap-x-2">
-              {item.leading}
-              <Text size="small" leading="compact" className="truncate">
-                {item.label}
-              </Text>
-            </div>
-            <div className="flex shrink-0 items-baseline gap-x-2">
-              <Text size="small" leading="compact" weight="plus" className="tabular-nums">
-                {item.display}
-              </Text>
-              {item.detail && (
-                <Text size="xsmall" leading="compact" className="text-ui-fg-muted tabular-nums">
-                  {item.detail}
-                </Text>
+      {items.map((item) =>
+        onPick ? (
+          <li key={item.key}>
+            <button
+              type="button"
+              aria-pressed={picked === item.key}
+              onClick={() => onPick(item.key)}
+              className={clx(
+                rowClass,
+                "focus-visible:shadow-borders-interactive-with-focus w-full text-left outline-none",
+                picked === item.key && "bg-ui-bg-base-hover",
+                picked !== null && picked !== item.key && "opacity-50"
               )}
-            </div>
-          </div>
-          <div
-            className="h-1.5 w-full overflow-hidden rounded-full"
-            style={{ backgroundColor: "var(--an-track)" }}
-          >
-            <div
-              className="h-full rounded-full"
-              style={{
-                width: `${widthOf(item.value)}%`,
-                backgroundColor: "var(--an-series)",
-              }}
-            />
-          </div>
-        </li>
-      ))}
+            >
+              {row(item)}
+            </button>
+          </li>
+        ) : (
+          <li key={item.key} className={rowClass}>
+            {row(item)}
+          </li>
+        )
+      )}
     </ul>
   )
 }

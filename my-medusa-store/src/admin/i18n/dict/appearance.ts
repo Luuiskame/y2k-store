@@ -17,6 +17,8 @@ export const appearanceEs = {
     analytics: "Estadísticas",
     appearance: "Apariencia",
     photos: "Fotos en la tienda",
+    inventoryValue: "Valor del inventario",
+    dataAccess: "Acceso a los datos",
     aria: "Secciones principales",
   },
 
@@ -146,6 +148,8 @@ export const appearanceEn: Words<typeof appearanceEs> = {
     analytics: "Statistics",
     appearance: "Appearance",
     photos: "Photos in the store",
+    inventoryValue: "Inventory value",
+    dataAccess: "Data access",
     aria: "Main sections",
   },
 

@@ -74,7 +74,8 @@ export const isAppleMobile = (): boolean =>
   // iPadOS asks for the desktop site and says it is a Mac.
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
 
-const isStandalone = (): boolean =>
+/** Opened from its icon on the home screen, without the browser around it. */
+export const isStandalone = (): boolean =>
   window.matchMedia("(display-mode: standalone)").matches ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true
 

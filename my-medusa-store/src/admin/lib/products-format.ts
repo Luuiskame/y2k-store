@@ -1,6 +1,6 @@
 import { tr } from "../i18n/tr"
 import { formatMoney } from "./analytics-format"
-import type { CompactProduct } from "./compact"
+import type { CompactProduct, CompactVariant } from "./compact"
 
 /** How a product's sizes are read at a glance. Pure. */
 
@@ -9,7 +9,7 @@ export const LOW_STOCK = 2
 
 /** "L 450.00", or "L 450.00 – L 520.00" when its sizes are priced apart. */
 export const priceRange = (
-  product: Pick<CompactProduct, "variants">,
+  product: { variants: Pick<CompactVariant, "price">[] },
   currency: string
 ): string => {
   const prices = product.variants
