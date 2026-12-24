@@ -1,5 +1,6 @@
 "use client"
 
+import { trackVisitorEvent } from "@lib/analytics/visitor-events"
 import {
   ChevronDownMini,
   MagnifyingGlassMini,
@@ -48,6 +49,42 @@ type CatalogBrowserProps = {
 
 const SEARCH_DEBOUNCE_MS = 400
 
+/** Longer than between two letters: what is reported is a word, not half. */
+const SEARCH_REPORT_MS = 1500
+
+/**
+ * Tells the dashboard what people search for and whether the catalog has any
+ * of it, whatever other filters are on: a search with no results is something
+ * they wanted to buy here. Said once they stop typing, or when they leave with
+ * it typed, which is what opening a result does.
+ */
+const useSearchReport = (items: CatalogEntry[], query: string) => {
+  // One that came in the address was already there: a reload, a way back.
+  const reported = useRef(query)
+  const pending = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    if (query.length < 2 || query === reported.current) {
+      pending.current = null
+      return
+    }
+    const report = () => {
+      pending.current = null
+      reported.current = query
+      trackVisitorEvent("search", {
+        detail: query.slice(0, 120),
+        results: filterEntries(items, { categoryId: null, size: null, query })
+          .length,
+      })
+    }
+    pending.current = report
+    const timer = window.setTimeout(report, SEARCH_REPORT_MS)
+    return () => window.clearTimeout(timer)
+  }, [items, query])
+
+  useEffect(() => () => pending.current?.(), [])
+}
+
 /**
  * The listing behind /store, category and collection pages. Every product
  * arrives with its card already rendered on the server, so filtering, sorting
@@ -91,6 +128,7 @@ export default function CatalogBrowser({
     () => searchParams.get(PARAMS.query) ?? ""
   )
   const trimmedQuery = query.trim()
+  useSearchReport(items, trimmedQuery)
 
   // `replaceState` instead of the router: Next keeps useSearchParams in sync
   // and no server render runs, so a tap costs a re-render and nothing else.
@@ -181,11 +219,24 @@ export default function CatalogBrowser({
     return `${pathname}?${params.toString()}`
   }, [searchParams, pathname, page])
 
-  const selectCategory = (category: CatalogCategory | null) =>
+  const selectCategory = (category: CatalogCategory | null) => {
+    if (category) {
+      trackVisitorEvent("filter", { detail: `category:${category.handle}` })
+    }
     updateParams({ [PARAMS.category]: category?.handle ?? null })
+  }
 
-  const toggleSize = (size: string) =>
+  const toggleSize = (size: string) => {
+    if (activeSize !== size) {
+      trackVisitorEvent("filter", { detail: `size:${size}` })
+    }
     updateParams({ [PARAMS.size]: activeSize === size ? null : size })
+  }
+
+  const selectSort = (value: string) => {
+    trackVisitorEvent("filter", { detail: `sort:${value}` })
+    updateParams({ [PARAMS.sort]: value === DEFAULT_SORT ? null : value })
+  }
 
   const clearFilters = () => {
     setQuery("")
@@ -367,14 +418,7 @@ export default function CatalogBrowser({
             <select
               data-brand-select
               value={sort}
-              onChange={(event) =>
-                updateParams({
-                  [PARAMS.sort]:
-                    event.target.value === DEFAULT_SORT
-                      ? null
-                      : event.target.value,
-                })
-              }
+              onChange={(event) => selectSort(event.target.value)}
               className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0"
               data-testid="sort-select"
             >

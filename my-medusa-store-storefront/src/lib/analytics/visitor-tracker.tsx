@@ -15,7 +15,8 @@ const WHATSAPP_LINK = /^https?:\/\/(wa\.me|api\.whatsapp\.com|(web\.)?whatsapp\.
  * while the tab is visible (that is what "en la tienda ahora" is built from),
  * a leave when the page goes away, and a WhatsApp event on any tap on a
  * WhatsApp link — the checkout's contra-entrega button, the help links, all of
- * them — caught once here instead of in each component.
+ * them — caught once here instead of in each component. A link that means more
+ * than "I have a question" says what in `data-track`.
  */
 export default function VisitorTracker() {
   const pathname = usePathname()
@@ -44,7 +45,7 @@ export default function VisitorTracker() {
     const onClick = (event: MouseEvent) => {
       const link = (event.target as Element | null)?.closest?.("a[href]")
       if (link instanceof HTMLAnchorElement && WHATSAPP_LINK.test(link.href)) {
-        trackVisitorEvent("whatsapp")
+        trackVisitorEvent("whatsapp", { detail: link.dataset.track })
       }
     }
 

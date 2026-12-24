@@ -4,14 +4,21 @@ const BACKEND_URL = process.env.MEDUSA_BACKEND_URL ?? "http://localhost:9000"
 const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
 const STOREFRONT_SHARED_SECRET = process.env.STOREFRONT_SHARED_SECRET
 
-/** A beacon is a few hundred bytes. */
-const MAX_BODY_BYTES = 2048
+/** A beacon is a few hundred bytes, or a bit more with an ad's long address. */
+const MAX_BODY_BYTES = 3072
 
 /**
  * Short on purpose: nobody waits on this answer (the browser sends beacons and
  * never reads them), and a slow backend should not keep the function open.
  */
 const BACKEND_TIMEOUT_MS = 2500
+
+/**
+ * The events a backend from before visits were recorded one by one knows. The
+ * two are deployed apart, so for a while this may be talking to that one, and
+ * it refuses a beacon that has anything else in it.
+ */
+const FIRST_EVENTS = ["pageview", "ping", "leave", "add_to_cart", "whatsapp", "purchase"]
 
 /** Always the same empty answer, whatever happened to the beacon. */
 const done = () => new NextResponse(null, { status: 204 })
@@ -42,8 +49,9 @@ const cityOf = (value: string | null) => {
 /**
  * Relays visitor beacons (see `lib/analytics/visitor-events.ts`) to the
  * backend, adding what only the server sees: the user agent, Vercel's
- * geolocation, and whether the visitor has a cart or is logged in (just the
- * yes/no, never the ids).
+ * geolocation, the cart's id, and whether the visitor is logged in (just the
+ * yes/no, never who they are). The cart is what ties a visit to the order it
+ * ends in.
  *
  * It goes through here rather than straight from the browser because the
  * backend is never called from the browser, and because Vercel's geolocation
@@ -79,7 +87,9 @@ export async function POST(req: NextRequest) {
   const referrer = typeof beacon.ref === "string" ? beacon.ref : undefined
   const external = referrer && hostOf(referrer) !== ownHost ? referrer : undefined
 
-  const payload = {
+  const cartId = req.cookies.get("_medusa_cart_id")?.value
+
+  const basics = {
     type: beacon.type,
     vid: beacon.vid,
     sid: beacon.sid,
@@ -91,8 +101,23 @@ export async function POST(req: NextRequest) {
     ua: req.headers.get("user-agent")?.slice(0, 512) ?? undefined,
     cc: req.headers.get("x-vercel-ip-country") ?? undefined,
     city: cityOf(req.headers.get("x-vercel-ip-city")),
-    cart: Boolean(req.cookies.get("_medusa_cart_id")?.value),
+    cart: Boolean(cartId),
     auth: Boolean(req.cookies.get("_medusa_jwt")?.value),
+  }
+
+  const payload = {
+    ...basics,
+    medium: beacon.medium,
+    campaign: beacon.campaign,
+    content: beacon.content,
+    product: beacon.product,
+    size: beacon.size,
+    qty: beacon.qty,
+    detail: beacon.detail,
+    results: beacon.results,
+    out: beacon.out,
+    order: beacon.order,
+    cart_id: cartId?.slice(0, 64),
   }
 
   const headers: Record<string, string> = { "Content-Type": "application/json" }
@@ -108,13 +133,19 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  try {
-    await fetch(`${BACKEND_URL}/store/analytics/events`, {
+  const forward = (body: object) =>
+    fetch(`${BACKEND_URL}/store/analytics/events`, {
       method: "POST",
       headers,
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
     })
+
+  try {
+    const { status } = await forward(payload)
+    if (status === 400 && FIRST_EVENTS.includes(String(beacon.type))) {
+      await forward(basics)
+    }
   } catch {
     // A lost beacon is a slightly lower number on a dashboard. Nothing to do.
   }

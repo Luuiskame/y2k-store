@@ -39,7 +39,7 @@ export default function PurchaseTracker({
     fired.current = true
     trackPurchase(order)
     // Same once-per-order guard, for the admin dashboard's "compraron en la web".
-    trackVisitorEvent("purchase")
+    trackVisitorEvent("purchase", { order: order.id })
   }, [order])
 
   return null

@@ -95,6 +95,16 @@ export default function ProductActions({
     }))
   }
 
+  // Which sizes people reach for, above all the ones there are none of.
+  const pickOption = (option: HttpTypes.StoreProductOption, value: string) => {
+    trackVisitorEvent("select_size", {
+      product: product.handle ?? undefined,
+      size: value,
+      out: getSoldOutValues(option).includes(value),
+    })
+    setOptionValue(option.id, value)
+  }
+
   const isValidVariant = useMemo(() => {
     return product.variants?.some((v) => {
       const variantOptions = optionsAsKeymap(v.options)
@@ -217,7 +227,11 @@ export default function ProductActions({
       }))
 
       trackAddToCart({ product, variant: selectedVariant, quantity: 1 })
-      trackVisitorEvent("add_to_cart")
+      trackVisitorEvent("add_to_cart", {
+        product: product.handle ?? undefined,
+        size: selectedVariant.title ?? undefined,
+        qty: 1,
+      })
     } catch (e: any) {
       const friendly = translateCartError(e?.message)
       setError({
@@ -285,7 +299,7 @@ export default function ProductActions({
                 <OptionSelect
                   option={option}
                   current={options[option.id]}
-                  updateOption={setOptionValue}
+                  updateOption={(_, value) => pickOption(option, value)}
                   title={option.title ?? ""}
                   soldOutValues={getSoldOutValues(option)}
                   data-testid="product-options"

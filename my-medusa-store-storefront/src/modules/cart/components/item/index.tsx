@@ -1,6 +1,7 @@
 "use client"
 
 import { clx, Text } from "@medusajs/ui"
+import { trackVisitorEvent } from "@lib/analytics/visitor-events"
 import { deleteLineItem, updateLineItem } from "@lib/data/cart"
 import { HttpTypes } from "@medusajs/types"
 import { convertToLocale } from "@lib/util/money"
@@ -43,10 +44,18 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
   const remove = async () => {
     setError(null)
     setRemoving(true)
-    await deleteLineItem(item.id).catch((err) => {
-      showError(err.message)
-      setRemoving(false)
-    })
+    await deleteLineItem(item.id)
+      .then(() =>
+        trackVisitorEvent("remove_from_cart", {
+          product: item.product_handle ?? undefined,
+          size: item.variant?.title ?? undefined,
+          qty: item.quantity,
+        })
+      )
+      .catch((err) => {
+        showError(err.message)
+        setRemoving(false)
+      })
   }
 
   const maxQuantity = 10
