@@ -50,6 +50,12 @@ const INFO_PAGES = new Set([
 
 const OTHER: NormalizedPage = { path: "/otra", type: "other", handle: null }
 
+const PRODUCT_PATH = "/products/"
+
+/** The product a normalized path is the page of, for what kept only the path. */
+export const handleOf = (path: string): string | null =>
+  path.startsWith(PRODUCT_PATH) ? path.slice(PRODUCT_PATH.length) : null
+
 /**
  * `/hn/order/order_01J.../confirmed?x=1` becomes `/order/:id/confirmed`.
  *

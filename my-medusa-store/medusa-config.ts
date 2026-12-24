@@ -89,6 +89,11 @@ module.exports = defineConfig({
     }),
   },
   modules: [
+    // Statistics kept for good: finished days, visits, stock at night, and the
+    // keys that read them from outside.
+    {
+      resolve: "./src/modules/store-stats",
+    },
     {
       resolve: "@medusajs/medusa/file",
       options: {

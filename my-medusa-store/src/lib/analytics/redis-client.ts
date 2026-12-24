@@ -20,6 +20,8 @@ export interface TrafficBatch {
    */
   hincrcap(key: string, field: string, cap: number, overflow: string): TrafficBatch
   hgetall(key: string): TrafficBatch
+  /** One field of a hash, or null. */
+  hget(key: string, field: string): TrafficBatch
   exists(key: string): TrafficBatch
   expire(key: string, seconds: number): TrafficBatch
   pfadd(key: string, member: string): TrafficBatch
@@ -33,6 +35,18 @@ export interface TrafficBatch {
   zremrangebyscore(key: string, max: number): TrafficBatch
   /** Members scored at or above `min`, highest first, as `[member, score]`. */
   zrecent(key: string, min: number, limit: number): TrafficBatch
+  /** Members scored at or below `max`, lowest first, as `[member, score]`. */
+  zoldest(key: string, max: number, limit: number): TrafficBatch
+  /** Moves a member's score, only if the member is already there. */
+  ztouch(key: string, score: number, member: string): TrafficBatch
+  /** Adds to the end of a list, unless it already holds `cap` entries. */
+  rpushcap(key: string, value: string, cap: number): TrafficBatch
+  /** A whole list, in order. */
+  lrange(key: string): TrafficBatch
+  del(keys: string[]): TrafficBatch
+  /** The bytes behind a `pfadd` key in base64, or null. Undone by `pfload`. */
+  pfdump(key: string): TrafficBatch
+  pfload(key: string, dump: string): TrafficBatch
   exec(): Promise<unknown[]>
 }
 
@@ -45,6 +59,13 @@ if redis.call("HEXISTS", KEYS[1], ARGV[1]) == 0 and redis.call("HLEN", KEYS[1]) 
   return redis.call("HINCRBY", KEYS[1], ARGV[3], 1)
 end
 return redis.call("HINCRBY", KEYS[1], ARGV[1], 1)
+`
+
+const CAPPED_RPUSH = `
+if redis.call("LLEN", KEYS[1]) >= tonumber(ARGV[2]) then
+  return 0
+end
+return redis.call("RPUSH", KEYS[1], ARGV[1])
 `
 
 const toPairs = (raw: unknown): [string, number][] => {
@@ -93,6 +114,11 @@ class RedisBatch implements TrafficBatch {
 
   hgetall(key: string) {
     this.pipeline.hgetall(key)
+    return this.queued()
+  }
+
+  hget(key: string, field: string) {
+    this.pipeline.hget(key, field)
     return this.queued()
   }
 
@@ -151,6 +177,50 @@ class RedisBatch implements TrafficBatch {
     return this.queued(toPairs)
   }
 
+  zoldest(key: string, max: number, limit: number) {
+    this.pipeline.zrangebyscore(key, "-inf", max, "WITHSCORES", "LIMIT", 0, limit)
+    return this.queued(toPairs)
+  }
+
+  ztouch(key: string, score: number, member: string) {
+    this.pipeline.zadd(key, "XX", score, member)
+    return this.queued()
+  }
+
+  rpushcap(key: string, value: string, cap: number) {
+    this.pipeline.rpushcap(key, value, String(cap))
+    return this.queued()
+  }
+
+  lrange(key: string) {
+    this.pipeline.lrange(key, 0, -1)
+    return this.queued()
+  }
+
+  del(keys: string[]) {
+    if (keys.length === 0) {
+      // DEL with no key is a syntax error, like PFCOUNT above.
+      this.pipeline.echo("0")
+    } else {
+      this.pipeline.del(...keys)
+    }
+    return this.queued((raw) => Number(raw))
+  }
+
+  // Redis keeps a HyperLogLog as a plain string, and its documentation says
+  // to copy one with GET and SET.
+  pfdump(key: string) {
+    this.pipeline.getBuffer(key)
+    return this.queued((raw) =>
+      Buffer.isBuffer(raw) ? raw.toString("base64") : null
+    )
+  }
+
+  pfload(key: string, dump: string) {
+    this.pipeline.set(key, Buffer.from(dump, "base64"))
+    return this.queued()
+  }
+
   async exec(): Promise<unknown[]> {
     const replies: [Error | null, unknown][] = (await this.pipeline.exec()) ?? []
     return replies.map(([error, reply], i) => {
@@ -178,6 +248,7 @@ export const redisTrafficClient = (url: string): TrafficClient => {
   })
 
   client.defineCommand("hincrcap", { numberOfKeys: 1, lua: CAPPED_HINCRBY })
+  client.defineCommand("rpushcap", { numberOfKeys: 1, lua: CAPPED_RPUSH })
 
   client.on("error", (error) => {
     const now = Date.now()
@@ -195,6 +266,7 @@ type Stored =
   | { kind: "hash"; value: Map<string, string> }
   | { kind: "zset"; value: Map<string, number> }
   | { kind: "hll"; value: Set<string> }
+  | { kind: "list"; value: string[] }
 
 /**
  * Single-process stand-in for local development without Redis, and for tests.
@@ -292,6 +364,10 @@ export const memoryTrafficClient = (
           ops.push(() => Object.fromEntries(hash(key, false) ?? []))
           return batch
         },
+        hget(key, field) {
+          ops.push(() => hash(key, false)?.get(field) ?? null)
+          return batch
+        },
         exists(key) {
           ops.push(() => alive(key) !== undefined)
           return batch
@@ -376,6 +452,72 @@ export const memoryTrafficClient = (
               .sort((a, b) => b[1] - a[1])
               .slice(0, limit)
           )
+          return batch
+        },
+        zoldest(key, max, limit) {
+          ops.push(() =>
+            [...(zset(key, false) ?? [])]
+              .filter(([, score]) => score <= max)
+              .sort((a, b) => a[1] - b[1])
+              .slice(0, limit)
+          )
+          return batch
+        },
+        ztouch(key, score, member) {
+          ops.push(() => {
+            const z = zset(key, false)
+            if (z?.has(member)) {
+              z.set(member, score)
+            }
+            return 0
+          })
+          return batch
+        },
+        rpushcap(key, value, cap) {
+          ops.push(() => {
+            let stored = alive(key)
+            if (stored?.kind !== "list") {
+              stored = { kind: "list", value: [] }
+              data.set(key, stored)
+            }
+            return stored.value.length >= cap ? 0 : stored.value.push(value)
+          })
+          return batch
+        },
+        lrange(key) {
+          ops.push(() => {
+            const stored = alive(key)
+            return stored?.kind === "list" ? [...stored.value] : []
+          })
+          return batch
+        },
+        del(keys) {
+          ops.push(() => {
+            const there = keys.filter((key) => alive(key) !== undefined)
+            for (const key of there) {
+              data.delete(key)
+              expiry.delete(key)
+            }
+            return there.length
+          })
+          return batch
+        },
+        pfdump(key) {
+          ops.push(() => {
+            const stored = alive(key)
+            return stored?.kind === "hll"
+              ? Buffer.from(JSON.stringify([...stored.value])).toString("base64")
+              : null
+          })
+          return batch
+        },
+        pfload(key, dump) {
+          ops.push(() => {
+            const members = JSON.parse(Buffer.from(dump, "base64").toString("utf8"))
+            data.set(key, { kind: "hll", value: new Set(members) })
+            expiry.delete(key)
+            return "OK"
+          })
           return batch
         },
         async exec() {

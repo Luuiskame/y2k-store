@@ -9,6 +9,12 @@ import {
   normalizeCountry,
   normalizePage,
 } from "../../../../lib/analytics/classify"
+import {
+  normalizeCartId,
+  normalizeOrderId,
+  normalizeTag,
+  readInteraction,
+} from "../../../../lib/analytics/interactions"
 import { sharedTraffic } from "../../../../lib/analytics/traffic"
 import { isInternalRequest } from "../../../../lib/rate-limit"
 import { AnalyticsEventBody } from "./validators"
@@ -19,8 +25,9 @@ import { AnalyticsEventBody } from "./validators"
 let lastFailureLog = 0
 
 /**
- * Receives the storefront's visitor beacons (page views, pings, add-to-cart,
- * WhatsApp clicks) for the admin dashboard's live view and traffic figures.
+ * Receives the storefront's visitor beacons (page views, pings, and what
+ * shoppers do: sizes, cart, searches, steps of the checkout, WhatsApp) for the
+ * admin dashboard and for the record of each visit.
  *
  * Always answers 204 once the request is accepted, recorded or not: the
  * browser fires these with `sendBeacon` and never reads the answer, and a
@@ -48,7 +55,7 @@ export async function POST(
 
   try {
     await sharedTraffic().store.record({
-      type: body.type,
+      ...readInteraction(body),
       visitorId: body.vid,
       sessionId: body.sid,
       page: normalizePage(body.path),
@@ -64,6 +71,11 @@ export async function POST(
       newVisitor: body.nv === true,
       hasCart: body.cart === true,
       loggedIn: body.auth === true,
+      cartId: normalizeCartId(body.cart_id),
+      orderId: normalizeOrderId(body.order),
+      medium: normalizeTag(body.medium),
+      campaign: normalizeTag(body.campaign),
+      content: normalizeTag(body.content),
     })
   } catch (error) {
     const now = Date.now()

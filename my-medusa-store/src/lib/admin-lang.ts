@@ -95,6 +95,15 @@ const ENGLISH: Record<string, string> = {
   "Las fechas deben tener el formato AAAA-MM-DD.": "Dates must be in the format YYYY-MM-DD.",
   "La fecha inicial es posterior a la final.": "The start date is after the end date.",
 
+  // Descargas y acceso a los datos.
+  "Un CSV lleva una sola tabla: elegí cuál.": "A CSV holds a single table: choose which.",
+  "Hay demasiadas claves. Quitá las que ya no se usan.":
+    "There are too many keys. Remove the ones no longer in use.",
+  "Esta es una copia de la tienda en una computadora: desde acá no se guardan estadísticas.":
+    "This is a copy of the store on a computer: statistics are not saved from here.",
+  "No se pudo guardar todo. Probá de nuevo en unos minutos.":
+    "Not everything could be saved. Try again in a few minutes.",
+
   // Fotos en la tienda.
   "No se encontró la tienda.": "The store was not found.",
 
